@@ -1,5 +1,7 @@
 {
   "ctrl-alt-cmd-l": "layout.switch:main-wide",
   "ctrl-alt-cmd-n": "machine-sidebar.next-machine",
-  "ctrl-alt-cmd-p": "machine-sidebar.prev-machine"
+  "ctrl-alt-cmd-p": "machine-sidebar.prev-machine",
+  "alt-up": "machine-sidebar.prev-item",
+  "alt-down": "machine-sidebar.next-item"
 }

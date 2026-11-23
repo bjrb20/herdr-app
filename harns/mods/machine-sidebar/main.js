@@ -207,6 +207,8 @@ export default class Agents extends View {
         const c = await nextCommand();
         if (c === "next-machine") this.jumpMachine(1);
         else if (c === "prev-machine") this.jumpMachine(-1);
+        else if (c === "next-item") this.step(1);
+        else if (c === "prev-item") this.step(-1);
       }
     });
   }
@@ -751,6 +753,20 @@ export default class Agents extends View {
   }
 
   /**
+   * Focuses the line `by` places from the focused pane in the sidebar's order: the Pinned agents, then each machine's
+   * spaces, each with its agents and then its plain terminals. It wraps at the ends. A plain terminal also shows the
+   * Terminal view, as a click on it does.
+   */
+  step(by) {
+    const walk = this.walk ?? [];
+    if (!walk.length) return;
+    const at = walk.findIndex((x) => x.pane === focused()?.pane);
+    const next = walk[at < 0 ? (by > 0 ? 0 : walk.length - 1) : (at + by + walk.length) % walk.length];
+    run("pane.focus", { pane: next.pane });
+    if (next.shell && find(layout(), "chat-view")) run("layout.select", { stack: "chat-view", child: "terminal-panel" });
+  }
+
+  /**
    * Live sub-agents of `addr`, depth first, each with the tree lines in front of it. A sub-agent with a pane of its own
    * already has its own card, so it is left out here and shows once.
    */
@@ -1189,6 +1205,10 @@ export default class Agents extends View {
         v_flex().id(`space-rows-${s.id}`).w_full().pl(10).gap(2).flex_none()
           .children([...inSpace.flatMap((a, i) => kidsRows(a, i, true)), ...this.terminalRows(t, g.machine, false, terms)])]);
     };
+    this.walk = groups.flatMap((g) => !g.machine ? g.members.map((a) => ({ pane: a.pane, shell: false }))
+      : spacesOf(g).flatMap(({ agents: inSpace, terms }) => [
+        ...inSpace.map((a) => ({ pane: a.pane, shell: false })), ...terms.map((p) => ({ pane: p.pane, shell: true }))]))
+      .filter((x) => x.pane);
     const rows = groups.flatMap((g, index) => this.boxed(t, g, index, [
         ...(index > 0 && !(classic() && g.machine) ? [div().h(20).flex_none()] : []),
         ...(g.machine ? [this.machineCard(t, g.machine, v_flex().id(`band-${g.id}`).w_full().pb(3).rounded(8).border_1()

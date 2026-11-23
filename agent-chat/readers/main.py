@@ -33,6 +33,8 @@ for e in (recent(entries) if state["fresh"] else entries):
     if k == "tick": emit("S|" + esc(json.dumps({x: v for x, v in e.items() if x != "kind"}, separators=(",", ":")))); continue
     if k == "call": emit("C|" + esc(e["id"]) + "|" + esc(json.dumps(e["call"], separators=(",", ":"), ensure_ascii=False)))
     elif k == "out": emit("O|" + esc(e["id"]) + "|" + esc(e["text"]))
+    elif k == "task": emit("B|" + esc(e["id"]) + "|" + esc(json.dumps({x: v for x, v in e.items() if x not in ("kind", "id")}, separators=(",", ":"))))
+    elif k == "notice": emit("T|" + esc(json.dumps(e["notice"], separators=(",", ":"), ensure_ascii=False)))
     elif k == "reasoning": emit("R|" + esc(e["text"]))
     else: emit("M|" + e["role"] + "|" + e["phase"] + "|" + esc(e["text"]) + ("|" + esc(json.dumps(e["images"])) if e.get("images") else ""))
 flush()

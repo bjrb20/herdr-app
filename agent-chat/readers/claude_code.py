@@ -1,5 +1,9 @@
 def claude_call(name, inp):
     inp = inp if isinstance(inp, dict) else {}
+    if inp.get("run_in_background") is True and name in ("Bash", "PowerShell"):
+        return {"k": "shell", "d": short(inp.get("description") or inp.get("command"), 200), "bg": "shell"}
+    if inp.get("run_in_background") is True and name in ("Agent", "Task"):
+        return {"k": "agent", "d": short(inp.get("description"), 200), "bg": "agent"}
     if name in ("Bash", "PowerShell"): return {"k": "shell", "d": short(inp.get("command"), 400)}
     if name == "Read":
         fp = str(inp.get("file_path", ""))
@@ -29,6 +33,41 @@ def claude_user_text(t):
     if re.match(r"^\s*<(local-command-stdout|local-command-caveat|bash-stdout|bash-stderr|task-notification)", t): return ""
     if re.match(r"^\s*\[Image: original", t): return ""
     return t
+
+NOTICE_TAG = re.compile(r"(?s)<(task-id|tool-use-id|status|summary|event)>(.*?)</\1>")
+
+def claude_notice(t):
+    """A <task-notification> as a notice: the task ids it is about, the tool call that started the task, its status
+    (completed, failed, stopped; none for a Monitor event), and its one-line summary or event. None for other text."""
+    t = str(t or "")
+    start = t.find("<task-notification>")
+    if start < 0 or t[:start].strip() and not t[:start].lstrip().startswith("[SYSTEM NOTIFICATION"): return None
+    body = t[start:t.find("</task-notification>", start) if "</task-notification>" in t[start:] else len(t)]
+    body = re.sub(r"(?s)<result>.*?</result>|<usage>.*?</usage>|<note>.*?</note>", "", body)
+    n = {"tasks": []}
+    for tag, value in NOTICE_TAG.findall(body):
+        value = short(value, 300)
+        if tag == "task-id": n["tasks"].append(value)
+        elif tag == "tool-use-id": n["tool"] = value
+        else: n[tag] = value
+    return n
+
+BG_ID = re.compile(r"(?:in background with ID: |moved to the background \(ID: |agentId: )([A-Za-z0-9_-]+)")
+
+def claude_result(o, c):
+    """A tool result: its output, and the background task it started, from the line's toolUseResult (an Agent's
+    agentId, a Bash command's backgroundTaskId, also one moved to the background after its timeout) or its text."""
+    cid, text = str(c.get("tool_use_id", "")), content_text(c.get("content"))
+    set_output(cid, text)
+    r = o.get("toolUseResult") if isinstance(o.get("toolUseResult"), dict) else {}
+    results = [x for x in (o.get("message") or {}).get("content") or [] if isinstance(x, dict) and x.get("type") == "tool_result"]
+    task, kind = None, None
+    if len(results) == 1 and r.get("isAsync") and r.get("agentId"): task, kind = r.get("agentId"), "agent"
+    elif len(results) == 1 and r.get("backgroundTaskId"): task, kind = r.get("backgroundTaskId"), "shell"
+    else:
+        m = BG_ID.search(text[:600])
+        if m: task, kind = m.group(1), "agent" if "agentId:" in m.group(0) else "shell"
+    if task: add_task(cid, str(task), kind, iso_time(o.get("timestamp")))
 
 def claude_add_dir(dirs, d, base=None):
     """Adds a folder to `dirs` once, made absolute (a relative one against `base`, the process's folder)."""
@@ -105,6 +144,7 @@ def find_claude():
             if info: home = d; break
     if not info: return None
     state["hint"] = str(info.get("pid", ""))
+    if info.get("startedAt"): state["meta"]["started"] = round(float(info["startedAt"]) / 1000, 3)
     projects = os.path.join(home, "projects")
     sid = str(info.get("sessionId", ""))
     guess = os.path.join(projects, re.sub(r"[^A-Za-z0-9]", "-", str(info.get("cwd", ""))), sid + ".jsonl")
@@ -130,6 +170,10 @@ def claude_records(lines):
         if '"queued_command"' in line and '"type":"attachment"' in line:
             o = loads(line)
             a = (o or {}).get("attachment") or {}
+            if a.get("type") == "queued_command" and a.get("commandMode") == "task-notification" and o.get("uuid"):
+                said = {"type": "user", "uuid": o["uuid"], "timestamp": o.get("timestamp"), "queued": True, "message": {"role": "user", "content": str(a.get("prompt") or "")}}
+                recs.append({"u": o["uuid"], "p": o.get("parentUuid") or o.get("logicalParentUuid"), "o": said, "v": False})
+                continue
             if a.get("type") == "queued_command" and a.get("commandMode", "prompt") == "prompt" and (a.get("origin") or {}).get("kind", "human") == "human" and o.get("uuid"):
                 said = {"type": "user", "uuid": o["uuid"], "message": {"role": "user", "content": str(a.get("prompt") or "")}}
                 recs.append({"u": o["uuid"], "p": o.get("parentUuid") or o.get("logicalParentUuid"), "o": said, "v": bool(str(a.get("prompt") or "").strip())})
@@ -178,7 +222,7 @@ def parse_claude(path):
         if id(r) in on or (o.get("type") == "assistant" and (o.get("message") or {}).get("id") in mids): claude_entry(o)
         elif o.get("type") == "user":
             for c in (o.get("message") or {}).get("content") or []:
-                if isinstance(c, dict) and c.get("type") == "tool_result": set_output(str(c.get("tool_use_id", "")), content_text(c.get("content")))
+                if isinstance(c, dict) and c.get("type") == "tool_result": claude_result(o, c)
     tail = base + [[r["u"], "v" if r["v"] else "t"] for r in branch]
     state["chain"] = ",".join("%s.%s" % (u, f) for u, f in tail[-CLAUDE_KEPT:])
 
@@ -203,12 +247,17 @@ def claude_entry(o):
         content = (o.get("message") or {}).get("content")
         at = iso_time(o.get("timestamp"))
         if o["type"] == "user":
+            notice = claude_notice(content if isinstance(content, str) else "\n".join(str(c.get("text", "")) for c in content or [] if isinstance(c, dict) and c.get("type") == "text"))
+            if notice:
+                add_notice(notice, at)
+                if not o.get("queued"): add_tick(at, prompt=True)
+                return
             if isinstance(content, str):
                 add_message("user", "", *placed_images(claude_user_text(content))); add_tick(at, prompt=True); return
             texts = []
             for c in content or []:
                 if not isinstance(c, dict): continue
-                if c.get("type") == "tool_result": set_output(str(c.get("tool_use_id", "")), content_text(c.get("content")))
+                if c.get("type") == "tool_result": claude_result(o, c)
                 elif c.get("type") == "text":
                     t = claude_user_text(str(c.get("text", "")))
                     if t.strip(): texts.append(t)
@@ -221,7 +270,10 @@ def claude_entry(o):
             if not isinstance(c, dict): continue
             if c.get("type") == "text": add_message("assistant", "final", c.get("text"))
             elif c.get("type") == "thinking": add_reasoning(c.get("thinking"))
-            elif c.get("type") == "tool_use": add_call(claude_call(str(c.get("name", "")), c.get("input")), str(c.get("id", "")))
+            elif c.get("type") == "tool_use":
+                call = claude_call(str(c.get("name", "")), c.get("input"))
+                if call.get("bg") and at is not None: call["at"] = round(at, 3)
+                add_call(call, str(c.get("id", "")))
 
 READERS["claude-code"] = (find_claude, parse_claude)
 

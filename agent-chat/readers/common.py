@@ -64,6 +64,15 @@ def add_reasoning(text):
 
 def add_call(call, cid): entries.append({"kind": "call", "id": cid or "", "call": call})
 
+def add_task(cid, task, kind, at):
+    """The background task a tool call started (`kind`: agent or shell), by the id its notification will name."""
+    if cid and task: entries.append({"kind": "task", "id": cid, "task": task, "bg": kind, "at": round(at, 3) if at else None})
+
+def add_notice(notice, at):
+    """A notification that background tasks finished, or a Monitor event: see claude_notice."""
+    if at is not None: notice["at"] = round(at, 3)
+    entries.append({"kind": "notice", "notice": notice})
+
 def add_tick(at, prompt=False, mid=None, out=None):
     """A log line's time (epoch seconds), for the turn's numbers: the person's prompt, a tool's result, or a reply line with its id and output tokens."""
     if at is None: return

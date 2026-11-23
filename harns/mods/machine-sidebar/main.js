@@ -858,9 +858,12 @@ export default class Agents extends View {
     const context = a.address ? (shared('agents.context') ?? {})[a.address] : null;
     const known = Number.isFinite(context?.percent);
     const percent = known ? Math.max(0, Math.min(100, context.percent)) : 0;
-    const state = { working: "Working", done: "Finished · not yet viewed", blocked: "Needs you" }[a.status];
+    const bg = a.address && (a.real ?? a.status) === "idle" ? (shared("agents.background") ?? {})[a.address] ?? 0 : 0;
+    const state = bg ? `Idle · ${bg} running in background` : { working: "Working", done: "Finished · not yet viewed", blocked: "Needs you" }[a.status];
     const tip = a.address ? `Context: ${known ? contextText(percent) : "unavailable"}${state ? ` · ${state}` : ""}` : state;
     const mark = el => div().size(14).flex_none().flex().items_center().justify_center().when(Boolean(tip), d => d.tooltip(tip)).child(el);
+    if (bg) return mark(div().size(12).flex_none().rounded_full().border_2().border_color(t.accent).flex().items_center().justify_center()
+      .child(div().size(4).rounded_full().bg(t.accent).loop("opacity", { from: 0.3, to: 1, period: 1200 })));
     if (a.status === "working") return mark(svg("mods/machine-sidebar/icons/spinner.svg").size(15).flex_none().text_color(t.working).spin(900));
     if (a.status === "done") return mark(svg("mods/machine-sidebar/icons/circle-check.svg").size(13).flex_none().text_color(t.ansi2 ?? t.done));
     if (a.status === "blocked" && compact) return mark(div().size(14).rounded(4).bg(t.blocked + "26").text_size(10.5).font_bold().text_color(t.blocked).flex().items_center().justify_center().child("!"));
@@ -1034,7 +1037,7 @@ export default class Agents extends View {
             .when(subs.length > 0 || (a.status === "blocked" && !asks), el => el.child(div().w(0).h(18).flex_none())))
           .child(div().relative().w_full().text_size(11.5).child(div().w(0).overflow_hidden().child(" "))
             .child(h_flex().absolute().top(0).bottom(0).left(0).right(0).items_center().justify_center()
-              .child(this.status(t, logoStatus ? { ...a, status: "idle" } : a, true))));
+              .child(this.status(t, logoStatus ? { ...a, status: "idle", real: a.status } : a, true))));
       }
       return card.px(8)
         .child(h_flex().w_full().gap(8).items_center()

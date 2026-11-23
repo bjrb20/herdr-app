@@ -1,8 +1,9 @@
 import { foldActivity, CALL_SOURCE } from "./transcript.js";
+import { noteTask, noteNotice, noticeText } from "./background.js";
 
 /** A session's state before anything is read. */
 export function blankSession(path = "", hint = "") {
-  return { raw: [], calls: new Map(), offset: 0, leaf: "", path, hint, messages: [], clipped: false, note: "", open: {}, readAt: 0, meta: {} };
+  return { raw: [], calls: new Map(), tasks: new Map(), noticed: new Set(), offset: 0, leaf: "", path, hint, messages: [], clipped: false, note: "", open: {}, readAt: 0, meta: {} };
 }
 
 /** The reader's output as one update: its tags, and the entries it read, in order. */
@@ -49,6 +50,10 @@ function parseTagged(r, line) {
   else if (tag === "NEED") r.need = true;
   else if (tag === "S") r.added.push({ kind: "tick", ...JSON.parse(decodeURIComponent(rest)) });
   else if (tag === "R") r.added.push({ kind: "reasoning", text: decodeURIComponent(rest) });
+  else if (tag === "B") {
+    const [id, json] = rest.split("|");
+    r.added.push({ kind: "task", id: decodeURIComponent(id), ...JSON.parse(decodeURIComponent(json)) });
+  } else if (tag === "T") r.added.push({ kind: "notice", notice: JSON.parse(decodeURIComponent(rest)) });
   else if (tag === "C") {
     const [id, json] = rest.split("|");
     r.added.push({ kind: "call", id: decodeURIComponent(id), call: JSON.parse(decodeURIComponent(json)) });
@@ -78,12 +83,15 @@ export function applyRead(s, r) {
   const path = r.path ?? s.path;
   const changed = Boolean(r.reset) || path !== s.path || r.added.length > 0;
   const meta = JSON.stringify(s.meta ?? {});
-  if (r.reset || path !== s.path) { s.raw = []; s.calls = new Map(); s.meta = {}; }
+  if (r.reset || path !== s.path) { s.raw = []; s.calls = new Map(); s.tasks = new Map(); s.noticed = new Set(); s.meta = {}; }
+  s.tasks ??= new Map(); s.noticed ??= new Set();
   if (r.meta) s.meta = { ...(s.meta ?? {}), ...r.meta };
   s.path = path;
   for (const e of r.added) {
     if (e.kind === "call") { s.raw.push(e); if (e.id) s.calls.set(e.id, e.call); }
     else if (e.kind === "out") { const c = s.calls.get(e.id); if (c) c.o = e.text; }
+    else if (e.kind === "task") noteTask(s, e);
+    else if (e.kind === "notice") { if (noteNotice(s, e.notice)) s.raw.push(e); }
     else s.raw.push(e);
   }
   if (s.raw.length > 1200) s.raw = s.raw.slice(-1000);
@@ -101,10 +109,12 @@ function shapeRows(raw) {
   for (const e of raw) {
     if (e.kind === "tick") { turn.tick(e); continue; }
     if (e.kind === "message" && e.role === "user") turn.end(shaped);
+    if (e.kind === "notice") { shaped.push({ kind: "notice", notice: e.notice, text: noticeText(e.notice) }); continue; }
     if (e.kind !== "call") { shaped.push(e); continue; }
     const last = shaped[shaped.length - 1];
     const copy = { ...e.call };
     CALL_SOURCE.set(copy, e.call);
+    if (copy.bg) { shaped.push({ kind: "bg", call: copy, text: [copy.d, copy.end?.status, copy.end?.summary].join("|") }); continue; }
     if (last?.kind === "tools") last.calls.push(copy); else shaped.push({ kind: "tools", calls: [copy] });
   }
   turn.end(shaped);

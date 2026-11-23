@@ -1,4 +1,4 @@
-import { appHome, watchFolder } from "herdr";
+import { appHome, watchFolder, setShared } from "herdr";
 import { readFile } from "fs/promises";
 import { sessionOf, chatKey } from "../common.js";
 import { base64Utf8, onWindows, python } from "../platform.js";
@@ -7,6 +7,7 @@ import { supportedNames } from "../harnesses/index.js";
 import { justOpened } from "../opened.js";
 import { Kept } from "../kept.js";
 import { openedStore } from "../draft.js";
+import { bgRunning } from "../model/background.js";
 import { blankSession, parseReaderInSlices, applyRead, readerArgs, embeddedReader, readerFromFolder, compressProgram, compressedReader, readerProgram, batchProgram, splitBatch } from "../model/session.js";
 
 const SESSIONS_KEPT = 32;
@@ -14,6 +15,7 @@ const READ_AFTER = [1000, 4000];
 const QUIET_EVERY = 1500;
 const WAIT_EVERY = 3000;
 const RETRY_AFTER = 5000;
+const BG_PUBLISH_EVERY = 2000;
 const STALE_AFTER = 3000, CHECK_AFTER = 300, SILENT_AFTER = 5000;
 const paths = new Kept("paths", 200);
 
@@ -130,12 +132,31 @@ export class SessionReader {
       if (shown.remote && shown.status === "working") this.read(cx);
       this.host.card.read(cx, shown);
     }
+    if (at - (this.bgPublishedAt ?? 0) >= BG_PUBLISH_EVERY) this.publishBackground(all, at);
     const ready = this.dueReads.filter(d => d.at <= at);
     if (!ready.length) return;
     this.dueReads = this.dueReads.filter(d => d.at > at);
     if (ready.some(d => d.key !== undefined && d.key === this.key)) this.read(cx);
     const machines = new Set(ready.filter(d => d.key === undefined).map(d => d.machine));
     if (machines.size) this.warm(cx, machines);
+  }
+
+  /**
+   * How many background tasks each agent still runs, by address, in herdr's shared `agents.background` (the harns
+   * sidebar marks an idle agent that has some); written only when it changes.
+   */
+  publishBackground(all, at = Date.now()) {
+    this.bgPublishedAt = at;
+    const counts = {};
+    for (const t of all) {
+      const key = chatKey(t), s = key === this.key ? this.session : this.sessions.get(key);
+      const n = s ? bgRunning(s, at) : 0;
+      if (n) counts[t.address] = n;
+    }
+    const text = JSON.stringify(counts);
+    if (text === this.bgPublished) return;
+    this.bgPublished = text;
+    setShared("agents.background", counts);
   }
 
   /** The tool groups kept open in session `key`'s conversation, as session.open has them. */

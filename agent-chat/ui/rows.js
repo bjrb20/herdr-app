@@ -1,9 +1,11 @@
-import { div, image } from "gpui-kit";
+import { div, image, svg } from "gpui-kit";
 import { v_flex, h_flex, TextView } from "gpui-base";
 import { COLUMN, icon, mono, disclosure, bubble } from "./primitives.js";
 import { tokens } from "../model/runs-with.js";
 import { SENT_DIR, previewFile } from "../images.js";
 import { KINDS, STEP, summary, stepText } from "../model/transcript.js";
+import { bgState } from "../model/background.js";
+import { ICONS } from "../common.js";
 import { diagramFor } from "../diagrams.js";
 import { fileLink } from "../links.js";
 
@@ -126,6 +128,40 @@ function stepRow(m, { t, open: opened }) {
     .when(body, el => el.child(body));
 }
 
+const BG_WORD = { running: "Running", done: "Done", failed: "Failed", stopped: "Stopped", stale: "No word · may have ended" };
+
+/**
+ * A task the agent started in the background (a Bash command or an Agent run with run_in_background), as a row of its
+ * own: in the theme's accent with a "bg" badge and a spinner while it runs, in the usual colours once its notification
+ * came, with the notification's summary under it. With no notification after a restart or BG_STALE_MS, dim.
+ */
+function bgRow(m, { t, meta }) {
+  const c = m.call, st = bgState(c, meta), running = st === "running";
+  const tone = running ? t.accent : st === "failed" ? (t.blocked ?? t.muted) : st === "stale" ? t.dim : t.muted;
+  const mark = running ? svg(`${ICONS}/spinner-tight.svg`).size(13).flex_none().text_color(t.accent).spin(900)
+    : icon(st === "done" ? "circle-check" : st === "failed" ? "x" : "minus", 13, st === "done" ? (t.ansi2 ?? t.done ?? t.muted) : tone);
+  const badge = div().flex_none().px(5).h(16).flex().items_center().rounded(4).border_1()
+    .border_color(running ? t.accent : t.border).when(running, el => el.bg(t.accent + "1f"))
+    .text_size(10).font_semibold().text_color(running ? t.accent : t.dim).child("bg");
+  return v_flex().w_full().gap(2)
+    .child(h_flex().h(30).gap(8).items_center().min_w(0).text_size(13.5)
+      .child(icon(c.bg === "agent" ? "layers" : "terminal", 14, running ? t.accent : t.muted))
+      .child(badge)
+      .child(div().flex_none().text_color(running ? t.accent : t.foreground).font_medium().child(c.bg === "agent" ? "Agent" : "Bash"))
+      .child(div().flex_1().min_w(0).truncate().text_color(running ? t.accent : t.muted)
+        .when(running, el => el.loop("opacity", { from: 0.6, to: 1, period: 1600 })).child(c.d || ""))
+      .child(h_flex().flex_none().gap(5).items_center().text_size(12).text_color(tone).child(mark).child(BG_WORD[st])))
+    .when(Boolean(c.end?.summary), el => el.child(div().w_full().pl(22).truncate().text_size(12.5).text_color(t.muted).child(c.end.summary)));
+}
+
+/** A notification from Claude Code that background tasks ended (or a Monitor's event), as one short line. */
+function noticeRow(m, { t }) {
+  const n = m.notice, bad = n.status && n.status !== "completed";
+  return h_flex().w_full().h(22).gap(6).items_center().text_size(12).text_color(t.dim)
+    .child(icon(n.event ? "zap" : bad ? "x" : "check", 12, bad ? (t.blocked ?? t.dim) : t.dim))
+    .child(div().flex_1().min_w(0).truncate().child(m.text));
+}
+
 /** An image in the person's message: its preview in sent/, else a chip with its name. */
 function sentImage(t, id, path, sent, machine) {
   const name = path.split(/[\\/]/).pop(), preview = previewFile(sent, path, machine);
@@ -178,6 +214,8 @@ function diagramToolsRow(m, { t, copied }) {
  */
 export function row(m, ctx) {
   const body = m.kind === "tools" ? toolsRow(m, ctx)
+    : m.kind === "bg" ? bgRow(m, ctx)
+    : m.kind === "notice" ? noticeRow(m, ctx)
     : m.kind === "step" ? stepRow(m, ctx)
     : m.kind === "note" ? div().w_full().text_size(12.5).text_color(ctx.t.dim).child(m.text)
     : m.kind === "diagram" ? diagramRow(m, ctx)

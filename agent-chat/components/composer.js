@@ -16,6 +16,8 @@ import { passKey, bindComposerKeys } from "../keys.js";
 import { skillToken } from "../model/skills.js";
 
 const DRAFT_PAUSE = 400;
+/** How long after a switch to a chat its box takes the keyboard back from a late pane focus, in ms. */
+const HOLD_KEYS = 600;
 const SENT_PRUNE_EVERY = 3600000;
 
 export class Composer {
@@ -38,6 +40,8 @@ export class Composer {
       this.keepDraft(cx);
       cx.notify();
     });
+    this.input.on("focus", () => { this.hasKeys = true; });
+    this.input.on("blur", () => { this.hasKeys = false; });
     this.input.on("paste_other", (_e, cx) => { if (Date.now() - (this.imagePasteAt ?? 0) > 800) this.pasteImage(cx); });
     bindComposerKeys(cx);
     this.menu = new SkillMenu(this);
@@ -57,13 +61,17 @@ export class Composer {
     return !this.input.value().trim() && !this.attachments.length;
   }
 
-  /** The chat box and the agent's own input box hold the same draft. */
+  /**
+   * The chat box and the agent's own input box hold the same draft. On a switch to Chat or to another session the box
+   * takes the keyboard, and takes it back for HOLD_KEYS ms if the pane focus behind the switch lands after it.
+   */
   mirrorOnSwitch(cx) {
     const mode = shared("herdr-chat.mode"), t = target();
     const session = t ? sessionOf(t) : "";
     const was = this.lastMode, wasSession = this.lastModeSession;
     this.lastMode = mode; this.lastModeSession = session;
-    if (mode === "chat" && (was !== "chat" || session !== wasSession)) this.input.focus();
+    if (mode === "chat" && (was !== "chat" || session !== wasSession)) { this.input.focus(); this.holdKeysUntil = Date.now() + HOLD_KEYS; }
+    else if (mode === "chat" && !this.hasKeys && Date.now() < (this.holdKeysUntil ?? 0)) this.input.focus();
     if (mode === was || !t || session !== wasSession || !canMirror(t.harness) || this.host.sending || this.host.card.choices) return;
     if (was === "chat" && mode === "terminal") this.pushDraft(t, session, cx);
     else if (was === "terminal" && mode === "chat") this.pullDraft(t, session, cx);

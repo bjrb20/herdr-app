@@ -22,21 +22,6 @@
           "window_drag": true
         },
         {
-          "id": "view-toggle",
-          "type": "block",
-          "size": {
-            "px": 34
-          },
-          "content": {
-            "mod": "view-toggle",
-            "props": {
-              "to": "main-wide",
-              "label": "Herdr layout",
-              "icon": "rows"
-            }
-          }
-        },
-        {
           "id": "sidebar-lists",
           "type": "column",
           "children": [

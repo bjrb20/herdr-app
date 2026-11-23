@@ -324,6 +324,9 @@ def tall(terminal, hidden):
 
 def main():
     cmd = sys.argv[1]
+    # fork: only `step` (an --observe attach that reads the prompt) is allowed.
+    if cmd != "step":
+        sys.exit(f"input-box.py {cmd}: off in this fork")
     if cmd == "read":
         print(json.dumps({"box": read(sys.argv[2], json.loads(sys.argv[3]))}))
     elif cmd == "tall":

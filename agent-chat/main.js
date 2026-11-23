@@ -1,8 +1,8 @@
 import { View, div, image } from "gpui-kit";
 import { set_theme, v_flex, h_flex, Popup } from "gpui-base";
-import { panes, focused, props, hc, theme, shared, setShared, appHome, openOverlay, window as appWindow } from "herdr";
+import { panes, focused, props, hc, theme, shared, setShared, appHome, openOverlay, window as appWindow, nextCommand, checking } from "herdr";
 import { exists } from "fs/promises";
-import { switchTo, showView, shownView, adoptView, preferredView, sessionOf, chatKey, chatOn } from "./common.js";
+import { switchTo, showView, shownView, adoptView, preferredView, sessionOf, chatKey, chatOn, sessionKey, SUPPORTED } from "./common.js";
 import { target, inputBox, interruptAgent, sendMessage, pressKeys, readScreen } from "./terminal.js";
 import { keyRows, splitCode, withCopyRows, stepRows, stepText, withoutRetracted } from "./model/transcript.js";
 import { runsWith, switchCommand, tokens } from "./model/runs-with.js";
@@ -42,6 +42,26 @@ export default class HerdrChat extends View {
   init(_props, cx) {
     try { this.initInner(cx); }
     catch (e) { this.initError = String(e?.stack ?? e); }
+    // fork: keys.json "agent-chat.toggle" flips Chat and Terminal, as the header buttons do.
+    if (!checking()) cx.spawn(async cx => { for (;;) { if (await nextCommand() === "toggle") this.toggleView(); cx.notify(); } });
+  }
+
+  /**
+   * fork: only one shown copy acts. In Chat that is the chat panel; in Terminal it is the header of the focused pane,
+   * and only for an agent the chat can show.
+   */
+  toggleView() {
+    const shown = shownView();
+    if (this.diagram || !shown) return;
+    if (this.asHeader) {
+      if (shown !== "terminal") return;
+      const p = panes().find(x => x.pane === props()?.pane);
+      if (p?.focused && SUPPORTED[p.app] && chatOn()) switchTo("chat", sessionKey(p.terminal));
+      return;
+    }
+    if (shown !== "chat") return;
+    const active = target();
+    switchTo("terminal", active ? sessionOf(active) : "");
   }
 
   initInner(cx) {

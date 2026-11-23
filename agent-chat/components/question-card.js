@@ -108,19 +108,8 @@ export class QuestionCard {
     if (!q.preview.hidden) { this.previews.set(key, q.preview.text); return; }
     const known = this.previews.get(key);
     if (known) { q.preview = { text: known, hidden: 0 }; cx.notify(); return; }
-    if (this.fetchingPreview || known === null || onWindows() || shared("herdr-chat.mode") !== "chat") return;
-    this.fetchingPreview = true;
-    this.previews.set(key, null);
-    cx.spawn(async cx => {
-      const r = await inputBox("tall", t, String(q.preview.hidden)).catch(() => null);
-      const text = r?.box ? fullPreview(t.harness, r.box, q) : null;
-      const moved = !this.choices || previewKey(this.choices) !== key;
-      if (text) this.previews.set(key, text);
-      else if (moved) this.previews.delete(key);
-      this.fetchingPreview = false;
-      if (target()?.address === t.address) this.showPreview(cx, t);
-      cx.notify();
-    });
+    // fork: a preview the terminal's height cut stays cut. Reading it in full needs an attach at another height,
+    // which resizes the agent's terminal.
   }
 
   /** Whether the prompt shown is still the one on screen. */
@@ -215,6 +204,8 @@ export class QuestionCard {
     this.rowChain = (this.rowChain ?? Promise.resolve()).then(async () => {
       if (!this.rowDirty) return;
       this.rowDirty = false;
+      // fork: the chat never types into a prompt's text field.
+      throw new Error("Type this answer in the Terminal view.");
       const now = await this.revealRow(t, cx);
       const index = now?.options.findIndex(o => o.input === "text" && !o.hidden) ?? -1;
       if (index < 0) return;

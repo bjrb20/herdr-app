@@ -4,7 +4,7 @@ export default {
   id: "codex",
   label: "Codex",
   images: "paste",
-  mirror: true,
+  mirror: false, // fork: the chat never types into, clears or reads back the agent's input box
   prompt: { columns: true, notes: true },
   modes: { default: "Default mode", plan: "Plan mode" },
   switching: {

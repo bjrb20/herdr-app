@@ -2,7 +2,7 @@ export default {
   id: "claude-code",
   label: "Claude Code",
   images: "mention",
-  mirror: true,
+  mirror: false, // fork: the chat never types into, clears or reads back the agent's input box
   prompt: {},
   modes: { default: "Ask before edits", acceptEdits: "Accept edits", plan: "Plan mode", auto: "Auto mode", bypassPermissions: "Bypass permissions", dontAsk: "Don't ask" },
   models: [
@@ -13,7 +13,8 @@ export default {
   ],
   efforts: ["low", "medium", "high", "xhigh", "max"],
   switching: {
-    model: "/model {model}", effort: "/effort {effort}", nextMode: ["shift+tab"],
+    // fork: no model: or effort: entries, so the chat never types /model or /effort.
+    nextMode: ["shift+tab"],
     screenMode: {
       pattern: "(auto mode|manual mode|accept edits|plan mode|bypass permissions) on",
       names: { "auto mode": "Auto mode", "manual mode": "Ask before edits", "accept edits": "Accept edits", "plan mode": "Plan mode", "bypass permissions": "Bypass permissions" },

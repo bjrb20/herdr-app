@@ -37,7 +37,8 @@ export function preferredView(key) {
   if (!chatOn()) return "terminal";
   const seen = views.get(key);
   if (seen === "chat" || seen === "terminal") return seen;
-  return shared("herdr-chat.default-view") === "terminal" ? "terminal" : "chat";
+  // fork: Terminal unless herdr-chat.default-view is "chat".
+  return shared("herdr-chat.default-view") === "chat" ? "chat" : "terminal";
 }
 
 function remember(key, mode) {

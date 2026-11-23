@@ -19,3 +19,12 @@ This repository is local only. Do not push it.
 `harns/` holds the harns layout from https://github.com/azaeldrm/harns at a5b3e654296abfc1bf35f56bac03eff4f4c6d3c2,
 folder `layouts/harns/`. The `emulator` mod is left out. The layout uses the patched `agent-chat/` above, not the
 upstream copy.
+
+## harns patch
+
+- `harns-status` no longer reads the Claude credentials file or the Keychain, calls `api.anthropic.com`, or starts
+  `codex app-server`. The quota bars stay blank. `machine-sidebar` loses the same unused probe code.
+- The layout has no emulator block, opens the chat stack on Terminal, and has a "Herdr layout" button under the
+  brand that switches to `main-wide`.
+- `harns.keys.json` holds the keys for the `layout:harns` section of `keys.json`: Super+L to `main-wide`,
+  Super+N and Super+P for the next and previous machine. Alt+Left/Right are gone; `agent-chat.toggle` covers them.

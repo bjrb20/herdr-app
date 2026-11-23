@@ -1,21 +1,18 @@
 import { exec, appHome, readTextFile, window as appWindow } from 'herdr';
-import { windowsProbe, linuxProbe, macosProbe, windowsAccountProbe, pythonAccountProbe } from './probes.js';
+import { windowsProbe, linuxProbe, macosProbe } from './probes.js';
 import { gpuQueries } from './gpus.js';
 
 export const PLATFORMS = {
   windows: {
     probe: () => ['powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', windowsProbe(gpuQueries('windows'))]],
-    usage: services => ['powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', windowsAccountProbe(services)]],
     hostname: ['hostname', []],
   },
   linux: {
     probe: () => ['python3', ['-c', linuxProbe(gpuQueries('linux'))]],
-    usage: services => ['python3', ['-c', pythonAccountProbe(services)]],
     hostname: ['hostname', []],
   },
   macos: {
     probe: () => ['python3', ['-c', macosProbe(gpuQueries('macos'))]],
-    usage: services => ['python3', ['-c', pythonAccountProbe(services)]],
     hostname: ['scutil', ['--get', 'ComputerName']],
   },
 };

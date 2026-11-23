@@ -1,6 +1,5 @@
 {
-  "alt-left": { "command": "layout.select", "args": { "stack": "chat-view", "child": "chat-panel" } },
-  "alt-right": { "command": "layout.select", "args": { "stack": "chat-view", "child": "terminal-panel" } },
-  "alt-shift-down": "machine-sidebar.next-machine",
-  "alt-shift-up": "machine-sidebar.prev-machine"
+  "ctrl-alt-cmd-l": "layout.switch:main-wide",
+  "ctrl-alt-cmd-n": "machine-sidebar.next-machine",
+  "ctrl-alt-cmd-p": "machine-sidebar.prev-machine"
 }

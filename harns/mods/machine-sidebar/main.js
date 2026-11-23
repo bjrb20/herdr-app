@@ -1059,14 +1059,19 @@ export default class Agents extends View {
 
     const groups = pinned.length ? [{ id: "pinned", label: "Pinned", status: null, members: pinned }] : [];
     const spaceAt = new Map(spaces().map((s, i) => [s.id, i]));
-    const bySpace = (x, y) => (spaceAt.get(x.space) ?? Infinity) - (spaceAt.get(y.space) ?? Infinity);
+    const tabAt = new Map(spaces().flatMap((s) => s.tabs.map((tab, i) => [tab.id, i])));
+    const paneAt = new Map(panes().map((p, i) => [p.pane, i]));
+    /** The tab bar's order: space, then the tab's place in its space, then the pane's place in its tab. */
+    const tabOrder = (x, y) => (spaceAt.get(x.space) ?? Infinity) - (spaceAt.get(y.space) ?? Infinity)
+      || (tabAt.get(x.tab) ?? Infinity) - (tabAt.get(y.tab) ?? Infinity)
+      || (paneAt.get(x.pane) ?? Infinity) - (paneAt.get(y.pane) ?? Infinity);
     for (const machine of this.sortMachines(machines())) {
       const machineKey = machine.name ?? "";
       groups.push({
         id: `machine-${machineKey || "local"}`,
         label: machine.name || localMachineLabel(),
         status: null,
-        members: rest.filter(a => (a.address.includes("/") ? a.address.split("/")[0] : "") === machineKey).sort(bySpace),
+        members: rest.filter(a => (a.address.includes("/") ? a.address.split("/")[0] : "") === machineKey).sort(tabOrder),
         machine,
       });
     }
@@ -1176,15 +1181,20 @@ export default class Agents extends View {
         });
     };
     /** A machine's spaces in the app's order, each with its agents and its plain terminals; empty ones left out. */
+    /**
+     * A machine's spaces in the app's order, each with its lines in the tab bar's order: agents ({ a }) and plain
+     * terminals ({ p }) together, by tab and then by pane. Empty spaces are left out.
+     */
     const spacesOf = (g) => {
       const mine = spaces().filter((s) => (s.machine ?? "") === (g.machine.name ?? ""));
       const tabSpace = new Map(mine.flatMap((s) => s.tabs.map((tab) => [tab.id, s.id])));
-      const terms = this.plainTerminals(g.machine);
+      const items = [...g.members.map((a) => ({ a, space: a.space, tab: a.tab, pane: a.pane })),
+        ...this.plainTerminals(g.machine).map((p) => ({ p, space: tabSpace.get(p.tab), tab: p.tab, pane: p.pane }))].sort(tabOrder);
       const known = new Set(mine.map((s) => s.id));
-      const out = mine.map((s) => ({ s, agents: g.members.filter((a) => a.space === s.id), terms: terms.filter((p) => tabSpace.get(p.tab) === s.id) }));
-      const agentsLeft = g.members.filter((a) => !known.has(a.space)), termsLeft = terms.filter((p) => !known.has(tabSpace.get(p.tab)));
-      if (agentsLeft.length || termsLeft.length) out.push({ s: { id: `other-${g.id}`, name: "Other" }, agents: agentsLeft, terms: termsLeft });
-      return out.filter((x) => x.agents.length || x.terms.length);
+      const out = mine.map((s) => ({ s, items: items.filter((x) => x.space === s.id) }));
+      const left = items.filter((x) => !known.has(x.space));
+      if (left.length) out.push({ s: { id: `other-${g.id}`, name: "Other" }, items: left });
+      return out.filter((x) => x.items.length);
     };
     /** A space's line: its colour mark and name, as the Spaces list shows them. A click shows the space. */
     const spaceHeader = (s) => {
@@ -1197,17 +1207,16 @@ export default class Agents extends View {
           .text_size(10).font_bold().text_color("#ffffff").child(([...(s.name || "?")][0] ?? "?").toUpperCase()))
         .child(div().flex_1().min_w(0).truncate().text_size(12.5).font_semibold().text_color(s.active ? t.foreground : t.muted).child(s.name));
     };
-    /** Under an open machine: each space, then its agents on one line each and its plain terminals. */
+    /** Under an open machine: each space, then its lines in the tab bar's order, one line each. */
     const spaceRows = (g) => {
       const list = spacesOf(g);
       if (!list.length) return [empty(g)];
-      return list.flatMap(({ s, agents: inSpace, terms }) => [spaceHeader(s),
+      return list.flatMap(({ s, items }) => [spaceHeader(s),
         v_flex().id(`space-rows-${s.id}`).w_full().pl(10).gap(2).flex_none()
-          .children([...inSpace.flatMap((a, i) => kidsRows(a, i, true)), ...this.terminalRows(t, g.machine, false, terms)])]);
+          .children(items.flatMap((x, i) => x.a ? kidsRows(x.a, i, true) : this.terminalRows(t, g.machine, false, [x.p])))]);
     };
     this.walk = groups.flatMap((g) => !g.machine ? g.members.map((a) => ({ pane: a.pane, shell: false }))
-      : spacesOf(g).flatMap(({ agents: inSpace, terms }) => [
-        ...inSpace.map((a) => ({ pane: a.pane, shell: false })), ...terms.map((p) => ({ pane: p.pane, shell: true }))]))
+      : spacesOf(g).flatMap(({ items }) => items.map((x) => ({ pane: x.pane, shell: !x.a }))))
       .filter((x) => x.pane);
     const rows = groups.flatMap((g, index) => this.boxed(t, g, index, [
         ...(index > 0 && !(classic() && g.machine) ? [div().h(20).flex_none()] : []),

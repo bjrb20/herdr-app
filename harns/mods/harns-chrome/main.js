@@ -7,27 +7,53 @@ import { usageDetails, usageSpark } from "./usage-card.js";
 
 const busy = () => agents().some(a => a.status === "working");
 
-const NB = "\u00a0";
-const LEGS = ["  /\\  /\\", "  /|  /|", "  ||  ||", "  |\\  |\\"];
-
 /**
- * fork: Herdr's ram as ASCII art, in the theme's colours: the horn in the accent, the body in the foreground, the `>_`
- * prompt in the done colour (Matte Black's amber). The cursor blinks; the legs walk, faster while an agent works.
- * `head`: the head alone, for the collapsed rail.
+ * fork: Herdr's ram, drawn from its logo as pixels: a dark silhouette facing left on a light rounded tile, with a spiral
+ * horn in the accent and the `>-` eye in the done colour (Matte Black's amber). In RAM, "." is the tile, "X" the ram,
+ * "h" the horn, "e" the eye and "c" its cursor, which blinks; the horn pulses while an agent works.
  */
-function goat(t, head = false) {
-  const font = settings().font_family || settings().font || "JetBrains Mono";
-  const size = head ? 9 : 10, rowH = head ? 10 : 10.5, fast = busy();
-  const seg = (text, color) => div().text_color(color).child(text.replaceAll(" ", NB));
-  const line = (...parts) => h_flex().h(rowH).items_center().children(parts);
-  const cursor = div().text_color(t.done).frames(["_", NB], fast ? 350 : 700).child("_");
-  const legs = div().text_color(t.muted).frames(LEGS.map(l => l.replaceAll(" ", NB)), fast ? 160 : 520).child(LEGS[0].replaceAll(" ", NB));
-  const rows = [
-    line(seg("   ", t.foreground), seg("_@)", t.accent)),
-    line(seg(" (", t.foreground), seg(">", t.done), cursor, seg(" )", t.foreground), ...(head ? [] : [seg("\\___", t.foreground)])),
-    ...(head ? [] : [line(seg("  `-'(    )", t.foreground)), line(seg("    ", t.foreground), legs)]),
-  ];
-  return v_flex().flex_none().font_family(font).text_size(size).children(rows);
+const RAM = [
+  "........................",
+  "........................",
+  "........................",
+  "........X..XXXXXXX......",
+  "...........XXXXXXXX.....",
+  "......XXXXXXXhhhhhX.....",
+  ".....XeXXXXXXhXXXhXXXXX.",
+  "....XXXeXccXXhhXXhXXXXXX",
+  "...XXXeXXXhhXXXXXhXXXXXX",
+  "...XXXXXXXXhhXXXhhXXXXXX",
+  "..XXXXXXXXXXhhhhhXXXXXXX",
+  "...XXXXXXXXXXXXXXXXXXXXX",
+  "...XXXXXXXXXXXXXXXXXXXXX",
+  "........XXXXXXXXXXXXXXXX",
+  ".........XXXXXXXXXXXXXXX",
+  ".........XXXXXXXXXXXXXXX",
+  ".........XXXXXXXXXXXXXXX",
+  "..........XXXXXXXXXXXXXX",
+  "..........XXXXXXXXXXXXXX",
+  "..........XXXXXXXXXXXXXX",
+  "..........XXXXXXXXXXXXXX",
+  "...........XXXXXXXXXXXXX",
+  "............XXXXXXXXXXXX",
+  ".............XXXXXXXXXXX",
+];
+
+function goat(t, small = false) {
+  const px = small ? 1 : 1.6, fast = busy();
+  const color = { ".": t.foreground, X: t.canvas ?? t.background, h: t.accent, e: t.done, c: t.done };
+  const run = (k, n) => {
+    const el = div().w(n * px).h(px).flex_none().bg(color[k]);
+    if (k === "c") return el.loop("opacity", { from: 0, to: 1, period: fast ? 500 : 1100 });
+    if (k === "h" && fast) return el.loop("opacity", { from: 0.45, to: 1, period: 900 });
+    return el;
+  };
+  const line = (r) => {
+    const runs = [];
+    for (const k of r) { const last = runs.at(-1); if (last && last[0] === k) last[1]++; else runs.push([k, 1]); }
+    return h_flex().h(px).children(runs.map(([k, n]) => run(k, n)));
+  };
+  return v_flex().flex_none().p(small ? 2 : 3).rounded(small ? 5 : 8).bg(t.foreground).overflow_hidden().children(RAM.map(line));
 }
 
 const RAIL = 52;

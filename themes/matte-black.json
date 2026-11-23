@@ -5,7 +5,7 @@
   "cursor": "#eaeaea",
   "ansi": [
     "#333333", "#d35f5f", "#ffc107", "#b91c1c", "#e68e0d", "#d35f5f", "#bebebe", "#bebebe",
-    "#8a8a8d", "#b91c1c", "#ffc107", "#b90a0a", "#f59e0b", "#b91c1c", "#eaeaea", "#eaeaea"
+    "#646468", "#b91c1c", "#ffc107", "#b90a0a", "#f59e0b", "#b91c1c", "#eaeaea", "#eaeaea"
   ],
   "colors": {
     "canvas": "#090909",

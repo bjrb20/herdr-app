@@ -551,7 +551,7 @@ export default class Agents extends View {
       .child(h_flex().w_full().gap(10).items_center()
         .child(icon(a.program, 26, t.muted) ?? svg("mods/machine-sidebar/icons/bot.svg").size(26).flex_none().text_color(t.muted))
         .child(v_flex().flex_1().min_w(0).gap(1)
-          .child(div().text_size(13.5).font_semibold().text_color(t.foreground).whitespace_normal().child(name || a.program?.name || a.address))
+          .child(div().text_size(13.5).font_semibold().text_color(t.foreground).whitespace_normal().child(name || term?.name || a.program?.name || a.address))
           .child(div().text_size(11).text_color(t.dim).truncate().child([a.program?.name, machine].filter(Boolean).join(" \u00b7 ")))))
       .child(row("Status", h_flex().gap(6).items_center()
         .child(div().text_color(color).child(word[a.status] ?? a.status))
@@ -568,7 +568,7 @@ export default class Agents extends View {
         .children(kids.map(({ t: k, lines }) => {
           const st = kidStatus(k, this.listed);
           return h_flex().w_full().gap(6).items_center().pl(Math.max(0, lines.length - 1) * 12)
-            .child(div().flex_1().min_w(0).truncate().text_color(t.muted).child(k.name || k.template || k.program?.name || k.address))
+            .child(div().flex_1().min_w(0).truncate().text_color(t.muted).child(harnessSessionTitle(k) || k.name || k.template || k.program?.name || k.address))
             .child(div().flex_none().text_size(11).text_color({ working: t.working, blocked: t.blocked }[st] ?? t.dim)
               .child([word[st] ?? st, k.status_ms ? duration(now - k.status_ms) : ""].filter(Boolean).join(" \u00b7 ")));
         }))));
@@ -811,7 +811,7 @@ export default class Agents extends View {
     if (hops) this.hopping = true;
     const pic = classic() ? icon(k.program, 14, color)
       : agentPic(t, k.program, 14, color, ring, true, hops ? this.hopFor(k.address) : null);
-    const name = k.name || k.template || k.program?.name || k.address;
+    const name = harnessSessionTitle(k) || k.name || k.template || k.program?.name || k.address;
     const box = h_flex().id(`sub-${k.address}`).relative().h(26).flex_none().items_center().rounded(8)
       .when(on, (el) => el.bg(t.raised)).hover((s) => s.bg(t.hover)).cursor_pointer()
       .on_hover((over, cx) => {
@@ -967,7 +967,7 @@ export default class Agents extends View {
       const tab = tabs.find(tab => tab.id === a.tab);
       const pane = tab ? lead(tab) : null;
       const source = pane ?? { title: a.title, program: a.program, app: a.app };
-      return harnessSessionTitle(source) || source.program?.name || folderName(pane?.cwd) || tab?.name || "";
+      return harnessSessionTitle(source) || all.find((x) => x.address === a.address)?.name || source.program?.name || folderName(pane?.cwd) || tab?.name || "";
     };
 
     /**
@@ -987,7 +987,7 @@ export default class Agents extends View {
       const isPinned = this.pins.includes(a.address);
       const pin = this.pinButton(t, a.address);
       const full = isPinned;
-      const name = (oneLine && all.find((x) => x.address === a.address)?.name) || label(a) || a.space_name || "";
+      const name = label(a) || a.space_name || "";
       const tab = tabs.find(x => x.id === a.tab);
       const folder = folderName(agentFolder(a, tab ? lead(tab) : null));
       const branch = paneBranch(a);

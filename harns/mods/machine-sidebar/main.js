@@ -869,6 +869,21 @@ export default class Agents extends View {
     });
   }
 
+  /** The pin (or unpin) button a hovered agent line shows in place of its status mark. */
+  pinButton(t, address) {
+    const isPinned = this.pins.includes(address);
+    return div().id(`pin-${address}`).size(14).flex_none().flex().items_center().justify_center().rounded(4)
+      .text_color(t.dim).cursor_pointer().hover((s) => s.bg(t.hover).text_color(t.foreground))
+      .tooltip(isPinned ? "Unpin" : "Pin to the top")
+      .on_click((_e, cx) => {
+        cx.stop_propagation();
+        this.setPins(isPinned ? this.pins.filter((p) => p !== address) : [...this.pins, address]);
+        this.hovered = null;
+        cx.notify();
+      })
+      .child(svg(`mods/machine-sidebar/icons/${isPinned ? "pin-off" : "pin"}.svg`).size(12));
+  }
+
   /**
    * An agent's status mark (compact: a ! for blocked, under a "Needs you" header); hovering any of them gives the
    * context window used.
@@ -970,25 +985,7 @@ export default class Agents extends View {
         : agentPic(t, a.program, 16, iconColor, ring, false, hops ? this.hopFor(a.address) : null, asks ? t.working : null, asks ? "ask" : finished ? "done" : null);
       const idle = logoStatus ? !a.focused : a.status === "idle" && !a.focused;
       const isPinned = this.pins.includes(a.address);
-      const pin = div()
-        .id(`pin-${a.address}`)
-        .size(14)
-        .flex_none()
-        .flex()
-        .items_center()
-        .justify_center()
-        .rounded(4)
-        .text_color(t.dim)
-        .cursor_pointer()
-        .hover((s) => s.bg(t.hover).text_color(t.foreground))
-        .tooltip(isPinned ? "Unpin" : "Pin to the top")
-        .on_click((_e, cx) => {
-          cx.stop_propagation();
-          this.setPins(isPinned ? this.pins.filter((p) => p !== a.address) : [...this.pins, a.address]);
-          this.hovered = null;
-          cx.notify();
-        })
-        .child(svg(`mods/machine-sidebar/icons/${isPinned ? "pin-off" : "pin"}.svg`).size(12));
+      const pin = this.pinButton(t, a.address);
       const full = isPinned;
       const name = (oneLine && all.find((x) => x.address === a.address)?.name) || label(a) || a.space_name || "";
       const tab = tabs.find(x => x.id === a.tab);
@@ -1235,7 +1232,9 @@ export default class Agents extends View {
         .child(div().size(16).flex_none().rounded(4).bg(color).flex().items_center().justify_center()
           .text_size(10).font_bold().text_color("#ffffff").child(([...(s.name || "?")][0] ?? "?").toUpperCase()))
         .child(div().flex_1().min_w(0).truncate().text_size(12.5).font_semibold().text_color(s.active ? t.foreground : t.muted).child(s.name))
-        .when(Boolean(a), (el) => el.child(this.status(t, a)));
+        .when(Boolean(a), (el) => el
+          .on_hover((on, cx) => { if (on) this.hovered = a.address; else if (this.hovered === a.address) this.hovered = null; cx.notify(); })
+          .child(this.hovered === a.address ? this.pinButton(t, a.address) : this.status(t, a)));
     };
     /** Under an open machine: each space, then its lines in the tab bar's order, one line each. */
     const spaceRows = (g) => {

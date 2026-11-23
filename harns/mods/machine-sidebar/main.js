@@ -754,13 +754,15 @@ export default class Agents extends View {
 
   /**
    * Focuses the line `by` places from the focused pane in the sidebar's order: the Pinned agents, then each machine's
-   * spaces, each with its agents and then its plain terminals. It wraps at the ends. A plain terminal also shows the
+   * spaces, each with its agents and then its plain terminals; a space with one tab is one stop. It wraps at the ends. A plain terminal also shows the
    * Terminal view, as a click on it does.
    */
   step(by) {
     const walk = this.walk ?? [];
     if (!walk.length) return;
-    const at = walk.findIndex((x) => x.pane === focused()?.pane);
+    const f = focused();
+    let at = walk.findIndex((x) => x.pane === f?.pane);
+    if (at < 0 && f?.tab) at = walk.findIndex((x) => x.tab === f.tab);
     const next = walk[at < 0 ? (by > 0 ? 0 : walk.length - 1) : (at + by + walk.length) % walk.length];
     run("pane.focus", { pane: next.pane });
     if (next.shell && find(layout(), "chat-view")) run("layout.select", { stack: "chat-view", child: "terminal-panel" });
@@ -1199,8 +1201,15 @@ export default class Agents extends View {
       if (left.length) out.push({ s: { id: `other-${g.id}`, name: "Other" }, items: left });
       return out.filter((x) => x.items.length);
     };
-    /** A space's line: its colour mark and name, as the Spaces list shows them. A click shows the space. */
-    const spaceHeader = (s) => {
+    /** A space with one tab: drawn as its space line alone, with that tab's agent's status on it. */
+    const single = (s) => (s.tabs?.length ?? 0) === 1;
+    /** The line a one-tab space stands for: its agent, else its first line. */
+    const lead = (items) => items.find((x) => x.a) ?? items[0];
+    /**
+     * A space's line: its colour mark and name, as the Spaces list shows them. A click shows the space. With `a` (the
+     * agent of a one-tab space), that agent's status mark at the right.
+     */
+    const spaceHeader = (s, a = null) => {
       const c = (shared("space.colors") ?? {})[s.id];
       const color = !c ? t.dim : c.startsWith("#") ? c : (t[c] ?? t.dim);
       const real = !s.id.startsWith("other-");
@@ -1208,18 +1217,19 @@ export default class Agents extends View {
         .when(real, (el) => el.cursor_pointer().hover((h) => h.bg(t.hover)).on_click(() => run("space.select", { id: s.id })))
         .child(div().size(16).flex_none().rounded(4).bg(color).flex().items_center().justify_center()
           .text_size(10).font_bold().text_color("#ffffff").child(([...(s.name || "?")][0] ?? "?").toUpperCase()))
-        .child(div().flex_1().min_w(0).truncate().text_size(12.5).font_semibold().text_color(s.active ? t.foreground : t.muted).child(s.name));
+        .child(div().flex_1().min_w(0).truncate().text_size(12.5).font_semibold().text_color(s.active ? t.foreground : t.muted).child(s.name))
+        .when(Boolean(a), (el) => el.child(this.status(t, a)));
     };
     /** Under an open machine: each space, then its lines in the tab bar's order, one line each. */
     const spaceRows = (g) => {
       const list = spacesOf(g);
       if (!list.length) return [empty(g)];
-      return list.flatMap(({ s, items }) => [spaceHeader(s),
+      return list.flatMap(({ s, items }) => single(s) ? [spaceHeader(s, lead(items).a ?? null)] : [spaceHeader(s),
         v_flex().id(`space-rows-${s.id}`).w_full().pl(10).gap(2).flex_none()
           .children(items.flatMap((x, i) => x.a ? kidsRows(x.a, i, true) : this.terminalRows(t, g.machine, false, [x.p])))]);
     };
     this.walk = groups.flatMap((g) => !g.machine ? g.members.map((a) => ({ pane: a.pane, shell: false }))
-      : spacesOf(g).flatMap(({ items }) => items.map((x) => ({ pane: x.pane, shell: !x.a }))))
+      : spacesOf(g).flatMap(({ s, items }) => (single(s) ? [lead(items)] : items).map((x) => ({ pane: x.pane, tab: x.tab, shell: !x.a }))))
       .filter((x) => x.pane);
     const rows = groups.flatMap((g, index) => this.boxed(t, g, index, [
         ...(index > 0 && !(classic() && g.machine) ? [div().h(20).flex_none()] : []),

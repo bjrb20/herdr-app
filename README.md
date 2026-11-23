@@ -13,3 +13,9 @@ This repository is local only. Do not push it.
 - The model and effort controls are labels only. The chat never types `/model` or `/effort`.
 - New sessions open on Terminal unless the shared key `herdr-chat.default-view` is `"chat"`.
 - The `agent-chat.toggle` command (for `keys.json`) switches between Chat and Terminal.
+
+## harns layout
+
+`harns/` holds the harns layout from https://github.com/azaeldrm/harns at a5b3e654296abfc1bf35f56bac03eff4f4c6d3c2,
+folder `layouts/harns/`. The `emulator` mod is left out. The layout uses the patched `agent-chat/` above, not the
+upstream copy.

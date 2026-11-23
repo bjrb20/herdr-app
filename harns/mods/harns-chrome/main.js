@@ -5,15 +5,10 @@ import { find, narrow } from "./layout.js";
 import { usageDays, usagePlace } from "./token-usage.js";
 import { usageDetails, usageSpark } from "./usage-card.js";
 
-const busy = () => agents().some(a => a.status === "working");
 
-/**
- * fork: Herdr's logo (herdr.dev/live/icons/herdr.png), the ram in Matte Black's accent on a clear background, its horn
- * and eye left clear. It pulses while an agent works.
- */
+/** fork: Herdr's own logo, as the app ships it (frame/welcome/herdr.png), in place of the harns one. */
 function goat(_t, small = false) {
-  const el = image("mods/harns-chrome/herdr-ram.png").size(small ? 24 : 30).flex_none();
-  return busy() ? el.loop("opacity", { from: 0.55, to: 1, period: 1400 }) : el;
+  return image("frame/welcome/herdr.png").size(small ? 20 : 24).rounded(small ? 4 : 5).flex_none();
 }
 
 const RAIL = 52;

@@ -1,13 +1,34 @@
 import { View, div, image, svg } from "gpui-kit";
 import { h_flex, v_flex, Popup, Popover } from "gpui-base";
-import { theme, run, props, window, shared, setShared, updates, layout, agents, openOverlay } from "herdr";
+import { theme, run, props, window, shared, setShared, updates, layout, agents, openOverlay, settings } from "herdr";
 import { find, narrow } from "./layout.js";
 import { usageDays, usagePlace } from "./token-usage.js";
 import { usageDetails, usageSpark } from "./usage-card.js";
 
-const logoSrc = () => agents().some(a => a.status === "working")
-  ? "mods/harns-chrome/harness-logo-fade.webp"
-  : "mods/harns-chrome/harness-logo-bob.webp";
+const busy = () => agents().some(a => a.status === "working");
+
+const NB = "\u00a0";
+const LEGS = ["  /\\  /\\", "  /|  /|", "  ||  ||", "  |\\  |\\"];
+
+/**
+ * fork: Herdr's ram as ASCII art, in the theme's colours: the horn in the accent, the body in the foreground, the `>_`
+ * prompt in the done colour (Matte Black's amber). The cursor blinks; the legs walk, faster while an agent works.
+ * `head`: the head alone, for the collapsed rail.
+ */
+function goat(t, head = false) {
+  const font = settings().font_family || settings().font || "JetBrains Mono";
+  const size = head ? 9 : 10, rowH = head ? 10 : 10.5, fast = busy();
+  const seg = (text, color) => div().text_color(color).child(text.replaceAll(" ", NB));
+  const line = (...parts) => h_flex().h(rowH).items_center().children(parts);
+  const cursor = div().text_color(t.done).frames(["_", NB], fast ? 350 : 700).child("_");
+  const legs = div().text_color(t.muted).frames(LEGS.map(l => l.replaceAll(" ", NB)), fast ? 160 : 520).child(LEGS[0].replaceAll(" ", NB));
+  const rows = [
+    line(seg("   ", t.foreground), seg("_@)", t.accent)),
+    line(seg(" (", t.foreground), seg(">", t.done), cursor, seg(" )", t.foreground), ...(head ? [] : [seg("\\___", t.foreground)])),
+    ...(head ? [] : [line(seg("  `-'(    )", t.foreground)), line(seg("    ", t.foreground), legs)]),
+  ];
+  return v_flex().flex_none().font_family(font).text_size(size).children(rows);
+}
 
 const RAIL = 52;
 
@@ -97,11 +118,11 @@ export default class WorkspaceChrome extends View {
         .when(usagePlace(shared("harness.usage")) === "footer", el => el.child(div().flex_1()).child(this.usage(t, 12)));
     }
     return h_flex().size_full().bg(t.surface).pl(collapsed ? 6 : 12).pr(10).gap(4).items_center().text_size(13.5)
-      .when(collapsed, el => el.pl(0).pr(0).justify_center().child(this.button("sidebar-expand", image(logoSrc()).size(28).rounded(5), toggleSidebar, 28, "Expand sidebar").cursor_pointer()))
+      .when(collapsed, el => el.pl(0).pr(0).justify_center().child(this.button("sidebar-expand", goat(t, true), toggleSidebar, 28, "Expand sidebar").cursor_pointer()))
       .when(window()?.platform === "macos" && !collapsed, el => el.pl(76))
       .when(!collapsed, el => el.child(h_flex().flex_1().gap(8).items_center()
-        .child(this.button("sidebar-collapse-logo", image(logoSrc()).size(28).rounded(5), toggleSidebar, 28, "Collapse sidebar"))
-        .child(div().text_size(16).font_semibold().text_color(t.foreground).child("harns"))))
+        .child(div().id("sidebar-collapse-logo").flex_none().cursor_pointer().tooltip("Collapse sidebar").on_click(() => toggleSidebar()).child(goat(t)))
+        .child(div().text_size(16).font_semibold().text_color(t.foreground).child("herdr"))))
       .when(!collapsed, el => el.child(this.button("search", svg("mods/harns-chrome/icons/search.svg").size(15), () => run("mod.open", { name: "picker" }))))
       .when(!collapsed, el => el.child(this.button("sidebar-toggle", svg("mods/harns-chrome/icons/sidebar.svg").size(15), toggleSidebar)));
   }

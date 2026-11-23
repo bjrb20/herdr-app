@@ -750,14 +750,17 @@ export default class Agents extends View {
     run("terminal.peek", { terminal: addr });
   }
 
-  /** Live sub-agents of `addr`, depth first, each with the tree lines in front of it. */
-  tree(all, addr, lead = []) {
-    const kids = all.filter((k) => k.parent === addr && k.state === "live");
+  /**
+   * Live sub-agents of `addr`, depth first, each with the tree lines in front of it. A sub-agent with a pane of its own
+   * already has its own card, so it is left out here and shows once.
+   */
+  tree(all, addr, lead = [], carded = new Set(agents().filter((a) => a.pane).map((a) => a.address))) {
+    const kids = all.filter((k) => k.parent === addr && k.state === "live" && !carded.has(k.address));
     return kids.flatMap((k, i) => {
       const last = i === kids.length - 1;
       return [
         { t: k, lines: [...lead, last ? "└" : "├"] },
-        ...this.tree(all, k.address, [...lead, last ? "" : "│"]),
+        ...this.tree(all, k.address, [...lead, last ? "" : "│"], carded),
       ];
     });
   }

@@ -1202,9 +1202,9 @@ export default class Agents extends View {
       return out.filter((x) => x.items.length);
     };
     /** A space with one tab: drawn as its space line alone, with that tab's agent's status on it. */
-    const single = (s) => (s.tabs?.length ?? 0) === 1;
+    const oneTab = (s) => (s.tabs?.length ?? 0) === 1;
     /** The line a one-tab space stands for: its agent, else its first line. */
-    const lead = (items) => items.find((x) => x.a) ?? items[0];
+    const spaceLead = (items) => items.find((x) => x.a) ?? items[0];
     /**
      * A space's line: its colour mark and name, as the Spaces list shows them. A click shows the space. With `a` (the
      * agent of a one-tab space), that agent's status mark at the right.
@@ -1224,12 +1224,12 @@ export default class Agents extends View {
     const spaceRows = (g) => {
       const list = spacesOf(g);
       if (!list.length) return [empty(g)];
-      return list.flatMap(({ s, items }) => single(s) ? [spaceHeader(s, lead(items).a ?? null)] : [spaceHeader(s),
+      return list.flatMap(({ s, items }) => oneTab(s) ? [spaceHeader(s, spaceLead(items).a ?? null)] : [spaceHeader(s),
         v_flex().id(`space-rows-${s.id}`).w_full().pl(10).gap(2).flex_none()
           .children(items.flatMap((x, i) => x.a ? kidsRows(x.a, i, true) : this.terminalRows(t, g.machine, false, [x.p])))]);
     };
     this.walk = groups.flatMap((g) => !g.machine ? g.members.map((a) => ({ pane: a.pane, shell: false }))
-      : spacesOf(g).flatMap(({ s, items }) => (single(s) ? [lead(items)] : items).map((x) => ({ pane: x.pane, tab: x.tab, shell: !x.a }))))
+      : spacesOf(g).flatMap(({ s, items }) => (oneTab(s) ? [spaceLead(items)] : items).map((x) => ({ pane: x.pane, tab: x.tab, shell: !x.a }))))
       .filter((x) => x.pane);
     const rows = groups.flatMap((g, index) => this.boxed(t, g, index, [
         ...(index > 0 && !(classic() && g.machine) ? [div().h(20).flex_none()] : []),

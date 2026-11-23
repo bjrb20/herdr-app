@@ -812,9 +812,9 @@ export default class Agents extends View {
    * the pane and shows the Terminal view, as a shell has no chat. In Classic their count is in the machine's header. On
    * the rail (compact) just the icon, centred as the agents' are, with the rest in its tooltip.
    */
-  terminalRows(t, machine, compact = false) {
+  terminalRows(t, machine, compact = false, only = null) {
     const shown = focused()?.pane;
-    return this.plainTerminals(machine).map((p) => {
+    return (only ?? this.plainTerminals(machine)).map((p) => {
       const on = p.pane === shown, name = p.program?.name || p.title || "shell", where = folderName(p.cwd);
       const pic = icon(p.program, 16, on ? t.accent : t.muted) ?? svg("mods/machine-sidebar/icons/terminal.svg").size(15).flex_none().text_color(on ? t.accent : t.muted);
       const open = () => {
@@ -875,12 +875,13 @@ export default class Agents extends View {
     list = [...pinned, ...rest];
     this.noticeMoves(list, cx);
 
-    const withKids = (a, i) => {
+    const kidsRows = (a, i, oneLine) => {
       const subs = this.tree(all, a.address);
-      const r = row(a, i, subs);
+      const r = row(a, i, subs, oneLine);
       if (this.folded.has(a.address)) return [r];
       return [r, ...subs.map((s) => this.subRow(t, s, shown, collapsed))];
     };
+    const withKids = (a, i) => kidsRows(a, i, false);
 
     /** The fold chevron; folded, the count too, colored by the most urgent one. */
     const fold = (a, subs) => {
@@ -921,7 +922,7 @@ export default class Agents extends View {
      * a green check (finished, not yet looked at) or a red question mark (it needs you) sits above it. So the
      * spinner, check and "Needs you" badge go, and on the rail its second line is always the health bar.
      */
-    const row = (a, i, subs = []) => {
+    const row = (a, i, subs = [], oneLine = false) => {
       const logoStatus = !classic() && healthBars() && Boolean(a.program?.icon);
       const hops = logoStatus && a.status === "working", finished = logoStatus && a.status === "done", asks = logoStatus && a.status === "blocked";
       const ring = this.hovered === a.address ? t.hover : a.focused ? t.selected : t.surface;
@@ -951,7 +952,7 @@ export default class Agents extends View {
         })
         .child(svg(`mods/machine-sidebar/icons/${isPinned ? "pin-off" : "pin"}.svg`).size(12));
       const full = isPinned;
-      const name = label(a) || a.space_name || "";
+      const name = (oneLine && all.find((x) => x.address === a.address)?.name) || label(a) || a.space_name || "";
       const tab = tabs.find(x => x.id === a.tab);
       const folder = folderName(agentFolder(a, tab ? lead(tab) : null));
       const branch = paneBranch(a);
@@ -1030,24 +1031,26 @@ export default class Agents extends View {
           .child(div().flex_1().min_w(0).truncate().text_color(idle ? t.muted : t.foreground).child(name))
           .when(subs.length > 0, el => el.child(fold(a, subs)))
           .child(this.hovered === a.address ? pin : hops || finished || asks ? div().size(14).flex_none() : this.status(t, a)))
-        .child(h_flex().w_full().gap(8).items_center().text_size(11.5).text_color(t.dim)
+        .when(!oneLine, line => line.child(h_flex().w_full().gap(8).items_center().text_size(11.5).text_color(t.dim)
           .when(Boolean(pic), el => el.child(h_flex().w(16).flex_none().ml(-2).mr(2).justify_center().when(Boolean(bar), c => c.child(bar))))
           .child(h_flex().flex_1().min_w(0).gap(10).items_center().overflow_hidden()
             .children(where.map(([text, glyph]) => h_flex().gap(4).items_center()
               .when(glyph === "folder", el => el.flex_none()).when(glyph !== "folder", el => el.min_w(0))
               .child(svg(`mods/machine-sidebar/icons/${glyph}.svg`).size(11).flex_none().text_color(t.dim))
               .child(div().min_w(0).truncate().child(text)))))
-          .when(!pic && Boolean(bar), el => el.child(bar)));
+          .when(!pic && Boolean(bar), el => el.child(bar))));
     };
 
     const groups = pinned.length ? [{ id: "pinned", label: "Pinned", status: null, members: pinned }] : [];
+    const spaceAt = new Map(spaces().map((s, i) => [s.id, i]));
+    const bySpace = (x, y) => (spaceAt.get(x.space) ?? Infinity) - (spaceAt.get(y.space) ?? Infinity);
     for (const machine of this.sortMachines(machines())) {
       const machineKey = machine.name ?? "";
       groups.push({
         id: `machine-${machineKey || "local"}`,
         label: machine.name || localMachineLabel(),
         status: null,
-        members: rest.filter(a => (a.address.includes("/") ? a.address.split("/")[0] : "") === machineKey),
+        members: rest.filter(a => (a.address.includes("/") ? a.address.split("/")[0] : "") === machineKey).sort(bySpace),
         machine,
       });
     }
@@ -1156,6 +1159,36 @@ export default class Agents extends View {
             .child(svg(`mods/machine-sidebar/icons/${busy ? "spinner" : "rotate-cw"}.svg`).size(busy ? 15 : 12)));
         });
     };
+    /** A machine's spaces in the app's order, each with its agents and its plain terminals; empty ones left out. */
+    const spacesOf = (g) => {
+      const mine = spaces().filter((s) => (s.machine ?? "") === (g.machine.name ?? ""));
+      const tabSpace = new Map(mine.flatMap((s) => s.tabs.map((tab) => [tab.id, s.id])));
+      const terms = this.plainTerminals(g.machine);
+      const known = new Set(mine.map((s) => s.id));
+      const out = mine.map((s) => ({ s, agents: g.members.filter((a) => a.space === s.id), terms: terms.filter((p) => tabSpace.get(p.tab) === s.id) }));
+      const agentsLeft = g.members.filter((a) => !known.has(a.space)), termsLeft = terms.filter((p) => !known.has(tabSpace.get(p.tab)));
+      if (agentsLeft.length || termsLeft.length) out.push({ s: { id: `other-${g.id}`, name: "Other" }, agents: agentsLeft, terms: termsLeft });
+      return out.filter((x) => x.agents.length || x.terms.length);
+    };
+    /** A space's line: its colour mark and name, as the Spaces list shows them. A click shows the space. */
+    const spaceHeader = (s) => {
+      const c = (shared("space.colors") ?? {})[s.id];
+      const color = !c ? t.dim : c.startsWith("#") ? c : (t[c] ?? t.dim);
+      const real = !s.id.startsWith("other-");
+      return h_flex().id(`space-${s.id}`).h(26).mt(6).px(8).gap(8).flex_none().items_center().rounded(6)
+        .when(real, (el) => el.cursor_pointer().hover((h) => h.bg(t.hover)).on_click(() => run("space.select", { id: s.id })))
+        .child(div().size(16).flex_none().rounded(4).bg(color).flex().items_center().justify_center()
+          .text_size(10).font_bold().text_color("#ffffff").child(([...(s.name || "?")][0] ?? "?").toUpperCase()))
+        .child(div().flex_1().min_w(0).truncate().text_size(12.5).font_semibold().text_color(s.active ? t.foreground : t.muted).child(s.name));
+    };
+    /** Under an open machine: each space, then its agents on one line each and its plain terminals. */
+    const spaceRows = (g) => {
+      const list = spacesOf(g);
+      if (!list.length) return [empty(g)];
+      return list.flatMap(({ s, agents: inSpace, terms }) => [spaceHeader(s),
+        v_flex().id(`space-rows-${s.id}`).w_full().pl(10).gap(2).flex_none()
+          .children([...inSpace.flatMap((a, i) => kidsRows(a, i, true)), ...this.terminalRows(t, g.machine, false, terms)])]);
+    };
     const rows = groups.flatMap((g, index) => this.boxed(t, g, index, [
         ...(index > 0 && !(classic() && g.machine) ? [div().h(20).flex_none()] : []),
         ...(g.machine ? [this.machineCard(t, g.machine, v_flex().id(`band-${g.id}`).w_full().pb(3).rounded(8).border_1()
@@ -1190,7 +1223,7 @@ export default class Agents extends View {
             .when(this.mdrop.after, d => d.bottom(-1)).when(!this.mdrop.after, d => d.top(-1))))
           .child(header(g)).when(classic(), el => el.child(collapsed ? this.railCpu(t, g.machine.name ?? null) : statsFor(g.machine.name ?? null, t))))]
           .map(card => classic() ? card : this.treeTop(t, g, collapsed, card)) : [header(g)]),
-        ...(this.folded.has(g.id) ? [] : !g.machine ? g.members.flatMap(withKids) : classic() ? [
+        ...(this.folded.has(g.id) ? [] : !g.machine ? g.members.flatMap(withKids) : !collapsed ? spaceRows(g) : classic() ? [
           ...(g.members.length ? g.members.flatMap(withKids) : [empty(g)]),
           ...this.terminalRows(t, g.machine, collapsed),
         ] : [

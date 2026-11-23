@@ -1,4 +1,20 @@
-import { hc, exec, appHome, focused, agents, terminals } from "herdr";
+import { hc, exec, appHome, focused, agents as herdrAgents, terminals } from "herdr";
+/**
+ * fork: Claude Code reports "working" with the message "1 shell still running" when a turn ends while background tasks
+ * still run. That agent is idle: shown so, with how many tasks run in `background` (the accent ring).
+ */
+const STILL_RUNNING = /^(\d+) [^]* still running$/i;
+function calm(a, terms) {
+  if (a.status !== "working") return a;
+  const m = STILL_RUNNING.exec(String((({ report, status } = terms.find((x) => x.address === a.address) ?? {}) => report?.msg ?? status?.msg ?? "")()).trim());
+  return m ? { ...a, status: "idle", background: Number(m[1]) } : a;
+}
+/** herdr's agents, with calm() applied. */
+function agents() {
+  const terms = terminals();
+  return herdrAgents().map((a) => calm(a, terms));
+}
+
 import { onWindows, modFile, base64Utf8 } from "./platform.js";
 import { harnessFor } from "./harnesses/index.js";
 

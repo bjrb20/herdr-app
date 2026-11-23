@@ -1,6 +1,6 @@
 import { View, div, image, svg } from "gpui-kit";
 import { v_flex, h_flex, Popup, ScrollHandle } from "gpui-base";
-import { machines, agents, terminals, panes, focused, spaces, run, theme, shared, setShared, setAgentOrder, nextCommand, openOverlay, closeOverlay, props, layout, hc, notify, home, watchFolder, exec } from "herdr";
+import { machines, agents as herdrAgents, terminals, panes, focused, spaces, run, theme, shared, setShared, setAgentOrder, nextCommand, openOverlay, closeOverlay, props, layout, hc, notify, home, watchFolder, exec } from "herdr";
 
 import { machineMetrics } from "./machine-metrics.js";
 import { refreshContext } from "./context.js";
@@ -13,6 +13,23 @@ import { find, narrow } from "./layout.js";
 import { collectUsage, readMachineUsage, usageDays, usageDue, usagePlace } from "./token-usage.js";
 import { usageDetails, usageRailMark, usageStrip } from "./usage-card.js";
 import { contextText, healthBars, healthFill } from "./context-bar.js";
+
+/**
+ * fork: Claude Code reports "working" with the message "1 shell still running" when a turn ends while background tasks
+ * still run. That agent is idle: shown so, with how many tasks run in `background` (the accent ring).
+ */
+const STILL_RUNNING = /^(\d+) [^]* still running$/i;
+function calm(a, terms) {
+  if (a.status !== "working") return a;
+  const m = STILL_RUNNING.exec(String((({ report, status } = terms.find((x) => x.address === a.address) ?? {}) => report?.msg ?? status?.msg ?? "")()).trim());
+  return m ? { ...a, status: "idle", background: Number(m[1]) } : a;
+}
+/** herdr's agents, with calm() applied. */
+function agents() {
+  const terms = terminals();
+  return herdrAgents().map((a) => calm(a, terms));
+}
+
 
 const localMachineLabel = () => shared("machine.local-label") ?? "This computer";
 const statsFor = (machine, t) => machineMetrics(machine, false, t);
@@ -860,7 +877,7 @@ export default class Agents extends View {
     const context = a.address ? (shared('agents.context') ?? {})[a.address] : null;
     const known = Number.isFinite(context?.percent);
     const percent = known ? Math.max(0, Math.min(100, context.percent)) : 0;
-    const bg = a.address && (a.real ?? a.status) === "idle" ? (shared("agents.background") ?? {})[a.address] ?? 0 : 0;
+    const bg = a.address && (a.real ?? a.status) === "idle" ? (shared("agents.background") ?? {})[a.address] || a.background || 0 : 0;
     const state = bg ? `Idle · ${bg} running in background` : { working: "Working", done: "Finished · not yet viewed", blocked: "Needs you" }[a.status];
     const tip = a.address ? `Context: ${known ? contextText(percent) : "unavailable"}${state ? ` · ${state}` : ""}` : state;
     const mark = el => div().size(14).flex_none().flex().items_center().justify_center().when(Boolean(tip), d => d.tooltip(tip)).child(el);

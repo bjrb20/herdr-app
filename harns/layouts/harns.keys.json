@@ -3,5 +3,6 @@
   "ctrl-alt-cmd-n": "machine-sidebar.next-machine",
   "ctrl-alt-cmd-p": "machine-sidebar.prev-machine",
   "alt-up": "machine-sidebar.prev-item",
-  "alt-down": "machine-sidebar.next-item"
+  "alt-down": "machine-sidebar.next-item",
+  "ctrl-alt-cmd-t": "layout.toggle:tabs"
 }

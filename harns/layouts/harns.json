@@ -81,7 +81,8 @@
           "size": {
             "px": 42
           },
-          "window_drag": true
+          "window_drag": true,
+          "hidden": true
         },
         {
           "id": "work-body",

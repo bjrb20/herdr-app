@@ -6,6 +6,14 @@ import { sceneFor } from "./scenes/index.js";
 import { FPS, SLOW_FPS, IDLE_MS, cellSize } from "./config.js";
 import { designPx, zoomFrom, PROBE_PX } from "../measure.js";
 
+const wanted = { props: null };
+
+/**
+ * fork: the chat's dim and pace for the backdrop. The view reads them on each tick, because `set_props` from the chat
+ * never reached its `update` in Herdr, which left the scene at the empty chat's dim behind a conversation.
+ */
+export function setBackdropProps(props) { wanted.props = props; }
+
 export class BackdropView extends View {
   init(props, cx) {
     this.dim = props?.dim ?? 1;
@@ -56,6 +64,7 @@ export class BackdropView extends View {
    * sets `drawn`, so a tick that finds it unset since the last one knows nothing drew the view.
    */
   tick(cx) {
+    if (wanted.props && (wanted.props.dim !== this.dim || Boolean(wanted.props.slow) !== this.slow)) this.update(wanted.props);
     const drawn = this.drawn;
     this.drawn = false;
     if (this.wanted() !== this.sceneId) { this.show(this.wanted()); this.speed("fast", cx); }

@@ -18,7 +18,7 @@ import { QuestionCard } from "./components/question-card.js";
 import { Composer } from "./components/composer.js";
 import { SessionReader } from "./components/session-reader.js";
 import { isDiagramViewer, openDiagram, DiagramViewer } from "./components/diagram-viewer.js";
-import { BackdropView } from "./backdrop/view.js";
+import { BackdropView, setBackdropProps } from "./backdrop/view.js";
 import { sceneFor, nextScene } from "./backdrop/scenes/index.js";
 import { noticeTerminals } from "./opened.js";
 import { contextText, healthFill } from "./context-bar.js";
@@ -546,6 +546,7 @@ export default class HerdrChat extends View {
     this.backdropShown = Boolean(this.backdrop) && shared("herdr-chat.animation") !== false;
     if (this.backdropShown && this.backdropSlow !== !empty) {
       this.backdropSlow = !empty;
+      setBackdropProps(this.backdropProps());
       cx.timer.after(0, () => this.backdrop.set_props(this.backdropProps()));
     }
     const { body, measure } = this.list.render(cx, {

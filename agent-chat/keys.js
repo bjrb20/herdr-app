@@ -3,7 +3,10 @@ import { readFile } from "fs/promises";
 import { onWindows } from "./platform.js";
 
 const CONTEXT = "HerdrChatReply > Input";
-const LAYOUT_KEYS = { "alt-shift-up": "herdr_chat::PassAltShiftUp", "alt-shift-down": "herdr_chat::PassAltShiftDown" };
+const LAYOUT_KEYS = {
+  "alt-shift-up": "herdr_chat::PassAltShiftUp", "alt-shift-down": "herdr_chat::PassAltShiftDown",
+  "alt-up": "herdr_chat::PassAltUp", "alt-down": "herdr_chat::PassAltDown",
+};
 const COMPOSER_KEYS = [
   { keystroke: "up", action: "herdr_chat::LineUp" },
   { keystroke: "down", action: "herdr_chat::LineDown" },
@@ -24,12 +27,15 @@ async function readKeymap() {
 }
 readKeymap();
 
+const BOUND = JSON.stringify(COMPOSER_KEYS);
+
 /**
  * Binds the composer's keys, and binds them again each time keys.json changes, as Herdr then installs its keymap anew.
+ * The mark in globalThis is the set of keys bound, so a reload that changes the keys binds them again.
  */
 export function bindComposerKeys(cx) {
-  if (globalThis.herdrChatComposerKeys) return;
-  globalThis.herdrChatComposerKeys = true;
+  if (globalThis.herdrChatComposerKeys === BOUND) return;
+  globalThis.herdrChatComposerKeys = BOUND;
   cx.bind_keys(COMPOSER_KEYS);
   cx.timer.every(1000, cx => {
     if (keymapChanged) { keymapChanged = false; cx.bind_keys(COMPOSER_KEYS); }

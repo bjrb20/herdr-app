@@ -465,6 +465,8 @@ export class Composer {
           .on_action("herdr_chat::LineDown", (_e, cx) => this.lineKey(1, cx))
           .on_action("herdr_chat::PassAltShiftUp", () => passKey("alt-shift-up"))
           .on_action("herdr_chat::PassAltShiftDown", () => passKey("alt-shift-down"))
+          .on_action("herdr_chat::PassAltUp", () => passKey("alt-up"))
+          .on_action("herdr_chat::PassAltDown", () => passKey("alt-down"))
           .on_action("herdr_chat::Stop", (_e, cx) => { if (!this.menu.dismiss(target(), cx)) this.host.stop(cx); })
           .on_key_down((e, cx) => {
             const paste = e.key === "v" && (e.modifiers.control || e.modifiers.platform) && !e.modifiers.alt;

@@ -3,7 +3,25 @@
 Upstream: https://github.com/azaeldrm/harns at a5b3e654296abfc1bf35f56bac03eff4f4c6d3c2, folder `mods/agent-chat/`.
 
 The `agent-chat/` folder is the Herdr app mod. `RECIPE.md` and `LICENSE` are the upstream files.
-This repository is local only. Do not push it.
+This repository holds a Herdr app setup: the patched mods, the harns layout, the Matte Black theme,
+and the config files in `config/`.
+
+## Install on a new machine
+
+1. Install the Herdr app, then open it once so that it writes `~/.config/herdr-app`.
+2. Clone this repository.
+3. Run `./install.sh` from the clone. It copies the setup into `~/.config/herdr-app`, or into `$HERDR_APP_HOME` if
+   you set it. If a file there differs, the script keeps the old file as `<file>.bak-<time>`.
+4. Run `herdr-app do layout.switch --name harns`.
+
+`install.sh` is the map from this repository to the config folder. Change files here, then run `./install.sh`.
+The script does not copy app state: `shared.json`, `view.json`, `window.json`, `data/`, `telemetry/` and
+`layouts/.state/` stay on each machine.
+
+## config/
+
+The live files that are not part of the upstream harns listing: `keys.json`, `settings.json`, the `main-wide` and
+`main-stacked` layouts (with the agent chat), the `view-toggle` mod, and the `osaka-jade` and `atom-one-dark` themes.
 
 ## Local patch
 

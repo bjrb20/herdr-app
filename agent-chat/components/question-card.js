@@ -5,7 +5,8 @@ import { onWindows } from "../platform.js";
 import { target, readPrompt, pressKeys, sendMessage, inputBox } from "../terminal.js";
 import { parsePrompt, looksLikePrompt, keysFor, typedAnswer, sameOption, previewKey, fullPreview, guessStep, stepName } from "../model/prompts.js";
 import { askDaemon } from "./session-reader.js";
-import { shared } from "herdr";
+import { shared, layout } from "herdr";
+import { isTouch, TAP } from "../touch.js";
 import { COLUMN, mono, icon, keyButton, checkbox } from "../ui/primitives.js";
 import { designPx } from "../measure.js";
 import { answerStore } from "../draft.js";
@@ -400,6 +401,7 @@ export class QuestionCard {
               })
               .child(Textarea.new(this.rowInputs[o.input]).w_full().text_size(12.5).text_color(t.foreground))))
           : v_flex().id(`choice-${i}`).flex_none().w_full().px(10).py(5).rounded(7)
+          .when(isTouch(layout()), el => el.min_h(TAP).justify_center())
           .border_1().border_color((q.options.some(x => x.answered) ? o.answered : o.selected) ? t.accent : t.border).bg(t.background).cursor_pointer()
           .hover(s => s.bg(t.hover))
           .on_click((_e, cx) => this.choose(i, cx))

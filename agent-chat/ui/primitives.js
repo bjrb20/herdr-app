@@ -1,6 +1,7 @@
 import { div, svg, image } from "gpui-kit";
 import { h_flex } from "gpui-base";
-import { settings, run } from "herdr";
+import { settings, run, layout } from "herdr";
+import { isTouch, tap } from "../touch.js";
 import { ICONS } from "../common.js";
 
 export const COLUMN = 740;
@@ -69,9 +70,9 @@ export function bubble(t, width, body) {
     .child(div().max_w(width).px(16).py(11).rounded(18).bg(t.raised).text_size(15).text_color(t.foreground).child(body));
 }
 
-/** A small key-like button, as the question card uses for ←, ↑, Esc and the like. */
+/** A small key-like button, as the question card uses for ←, ↑, Esc and the like. fork: 44 px high on the phone layout. */
 export function keyButton(t, id, label, onClick, accent = false) {
-  return div().id(id).h(24).px(9).flex().items_center().rounded(6).cursor_pointer()
+  return div().id(id).h(tap(isTouch(layout()), 24)).px(9).flex().items_center().rounded(6).cursor_pointer()
     .border_1().border_color(accent ? t.accent : t.border).bg(t.background).text_size(12).text_color(t.foreground)
     .hover(s => s.bg(t.hover)).on_click(onClick).child(label);
 }

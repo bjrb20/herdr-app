@@ -18,6 +18,37 @@ and the config files in `config/`.
 The script does not copy app state: `shared.json`, `view.json`, `window.json`, `data/`, `telemetry/` and
 `layouts/.state/` stay on each machine.
 
+## Phone layout (harns-mobile)
+
+`harns-mobile` is a one-column layout for phone-size windows, 360 to 480 px wide.
+
+- The top bar has three controls: the agent list button, the name of the focused agent, and a Chat | Terminal switch.
+  Each control is at least 44 px on each side.
+- Tap the list button to open the agent list. It slides in over the whole width. Tap an agent to show it and close
+  the list.
+- In the phone layout, each agent line always shows its pin button. Hover is not necessary.
+- The phone layout makes the send, stop and question-card buttons 44 px high. It hides the pane buttons that show
+  only on hover.
+- Swipe the agent list to scroll it.
+
+The layout switches by window width:
+
+1. If a `harns` window gets narrower than 600 px, it switches to `harns-mobile`.
+2. If a `harns-mobile` window gets wider than 720 px, it switches back to `harns`.
+3. A window that opens narrow starts on `harns-mobile`.
+
+To turn off the switch, set the shared key `harness.mobile-auto` to `false`. To switch by hand, run
+`herdr-app do layout.switch --name harns-mobile`, or `--name harns` to go back. A switch by hand stays until the
+window crosses a line again.
+
+Limits:
+
+- Herdr builds for Linux arm64 (`linux-aarch64`, glibc), so it can run on a glibc phone OS.
+- On Wayland, Herdr reads the pointer and the keyboard but not the touch screen. Start it under X11 or XWayland
+  (`env -u WAYLAND_DISPLAY herdr-app`), where a tap arrives as a click. Nobody has tested this on a phone yet.
+- The window cannot get narrower than about 470 px on macOS.
+- The chat and the terminal scroll with the wheel only. A finger drag there selects text.
+
 ## config/
 
 The live files that are not part of the upstream harns listing: `keys.json`, `settings.json`, the `main-wide` and

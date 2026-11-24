@@ -1,6 +1,7 @@
 import { div } from "gpui-kit";
 import { h_flex } from "gpui-base";
-import { panes, props, run, theme, home } from "herdr";
+import { panes, props, run, theme, home, layout } from "herdr";
+import { isTouch } from "./touch.js";
 import { SUPPORTED, switchTo, sessionKey, chatOn } from "./common.js";
 import { programIcon, paneButtons, statusBadge, viewToggle } from "./ui/primitives.js";
 
@@ -18,6 +19,8 @@ export function terminalHeader(view) {
   if (!p) return div();
   const name = ((p.program?.agent || p.program?.shell) && p.program.name) || p.title || p.program?.name || "shell";
   const pic = programIcon(p.program, 14, t.dim), badge = statusBadge(t, p.status), pane = p.pane;
+  // fork: the phone layout has no hover and its top bar holds the Chat | Terminal switch.
+  const touch = isTouch(layout());
   return h_flex().id(`pane-head-${pane}`).size_full().px(14).gap(9).items_center()
     .bg(t.background).border_b(1).border_color(t.border).text_size(12)
     .on_hover((hovered, cx) => { view.hovered = hovered; cx.notify(); })
@@ -25,7 +28,7 @@ export function terminalHeader(view) {
     .when(Boolean(pic), el => el.child(pic))
     .child(div().flex_none().truncate().max_w(260).font_medium().text_color(t.foreground).child(name))
     .child(div().flex_1().truncate().text_color(t.dim).child(folder(p.cwd)))
-    .when(Boolean(view.hovered), el => el.children(paneButtons(t, pane, p.zoomed, `ph-${pane}`)))
+    .when(Boolean(view.hovered) && !touch, el => el.children(paneButtons(t, pane, p.zoomed, `ph-${pane}`)))
     .when(Boolean(badge), el => el.child(badge))
-    .when(Boolean(SUPPORTED[p.app]) && chatOn(), el => el.child(viewToggle(t, "terminal", `view-${pane}`, () => switchTo("chat", sessionKey(p.terminal)), () => {})));
+    .when(Boolean(SUPPORTED[p.app]) && chatOn() && !touch, el => el.child(viewToggle(t, "terminal", `view-${pane}`, () => switchTo("chat", sessionKey(p.terminal)), () => {})));
 }

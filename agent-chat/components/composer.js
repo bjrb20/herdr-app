@@ -1,6 +1,7 @@
 import { div, svg, image } from "gpui-kit";
 import { v_flex, h_flex, Textarea, TextareaState } from "gpui-base";
-import { shared, hc, exec } from "herdr";
+import { shared, hc, exec, layout } from "herdr";
+import { isTouch, tap } from "../touch.js";
 import { ICONS, sessionOf, chatKey } from "../common.js";
 import { onWindows, modFile, removeFiles, pruneOld } from "../platform.js";
 import { target, agentTargets, sendMessage, pressKeys, inputBox } from "../terminal.js";
@@ -486,11 +487,11 @@ export class Composer {
           })
           .child(Textarea.new(this.input).w_full().text_size(15).text_color(t.foreground))))
         .child(stopping
-          ? div().id("stop").size(32).flex_none().flex().items_center().justify_center().rounded(16)
+          ? div().id("stop").size(tap(isTouch(layout()), 32)).flex_none().flex().items_center().justify_center().rounded(tap(isTouch(layout()), 32) / 2)
             .bg(t.foreground).text_color(t.background).tooltip("Stop (Esc)")
             .when(!this.host.stopping, el => el.cursor_pointer().hover(s => s.opacity(0.85)).on_click((_e, cx) => this.host.stop(cx)))
             .child(svg(`${ICONS}/stop-filled.svg`).size(14))
-          : div().id("send").size(32).flex_none().flex().items_center().justify_center().rounded(16)
+          : div().id("send").size(tap(isTouch(layout()), 32)).flex_none().flex().items_center().justify_center().rounded(tap(isTouch(layout()), 32) / 2)
             .bg(ready ? t.accent : t.raised).text_color(ready ? t.accent_foreground : t.dim)
             .when(ready, el => el.cursor_pointer().hover(s => s.opacity(0.88)).on_click((_e, cx) => this.send(cx)))
             .when(ready && active?.status === "working", el => el.tooltip("Send now (Enter) · after this turn (Alt+Enter)"))

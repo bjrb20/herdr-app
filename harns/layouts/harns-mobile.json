@@ -1,0 +1,84 @@
+{
+  "id": "root",
+  "type": "column",
+  "background": "canvas",
+  "terminal_padding": [
+    10,
+    8
+  ],
+  "preview": "layouts/harns-mobile.svg",
+  "movable": false,
+  "children": [
+    {
+      "id": "mobile-bar",
+      "type": "block",
+      "size": {
+        "px": 56
+      },
+      "content": {
+        "mod": "harns-mobile"
+      }
+    },
+    {
+      "id": "mobile-body",
+      "type": "stack",
+      "active": "chat-view",
+      "children": [
+        {
+          "id": "chat-view",
+          "type": "stack",
+          "children": [
+            {
+              "id": "chat-panel",
+              "type": "block",
+              "content": {
+                "mod": "agent-chat",
+                "props": {
+                  "role": "chat",
+                  "backdrop": true
+                }
+              }
+            },
+            {
+              "id": "terminal-panel",
+              "type": "block",
+              "content": {
+                "tab": "active",
+                "pane": {
+                  "header": {
+                    "content": {
+                      "mod": "agent-chat"
+                    },
+                    "reveal": "always",
+                    "height": 42,
+                    "position": "top"
+                  },
+                  "background": "background",
+                  "border": {
+                    "width": 1,
+                    "color": "border"
+                  },
+                  "focus": {
+                    "width": 1,
+                    "color": "#49402c"
+                  },
+                  "radius": 10,
+                  "gap": 8,
+                  "lone": true
+                }
+              }
+            }
+          ],
+          "active": "terminal-panel"
+        },
+        {
+          "id": "drawer",
+          "type": "block",
+          "content": {
+            "mod": "machine-sidebar"
+          }
+        }
+      ]
+    }
+  ]
+}

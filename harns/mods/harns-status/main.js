@@ -1,11 +1,21 @@
 import { div, svg } from "gpui-kit";
 import { h_flex } from "gpui-base";
-import { spaces, agents, panes, focused, theme, run, window, shared } from "herdr";
+import { spaces, agents, panes, focused, theme, run, window, shared, layout, layouts } from "herdr";
 
 import MachineData from "./machine-data.js";
 import { current } from "./usage.js";
 import { pullRequest } from "./pull-request.js";
 import { openUrl } from "./open-url.js";
+import { SETTLE_MS, layoutFor, desktopWidth, DESKTOP } from "./width-switch.js";
+
+function find(node, id) {
+  if (node?.id === id) return node;
+  for (const child of node?.children ?? []) {
+    const found = find(child, id);
+    if (found) return found;
+  }
+  return null;
+}
 
 export default class WorkspaceStatus extends MachineData {
   /** Redraws the bar once a second, for the shown machine, folder, branch and its open PR. */
@@ -13,6 +23,35 @@ export default class WorkspaceStatus extends MachineData {
     super.init(props, cx);
     if (shared("harness.status") === false) run("layout.hide", { id: "status" });
     cx.timer.every(1000, cx => cx.notify());
+    cx.timer.every(250, () => this.checkWidth());
+  }
+
+  /**
+   * fork: records the status bar's width and when it last changed. The bar spans the work column, so its width plus the
+   * sidebar's is the window's (see checkWidth).
+   */
+  watchWidth(width, cx) {
+    if (width === this.width) return;
+    this.width = width;
+    this.widthSince = Date.now();
+    cx.notify();
+  }
+
+  /**
+   * Switches layout once the window's width has held past a line for SETTLE_MS. A timer started in init calls it: one
+   * armed from a size report never fired after a layout switch. A view shown again waits SETTLE_MS too, for a fresh
+   * size report in place of the width it had when its layout last showed.
+   */
+  checkWidth() {
+    const mine = shared("layout") === DESKTOP && Boolean(find(layout(), "status"));
+    if (mine && !this.shown) this.widthSince = Date.now();
+    this.shown = mine;
+    if (!this.width || !mine) return;
+    if (Date.now() - (this.widthSince ?? 0) < SETTLE_MS) return;
+    const to = layoutFor(DESKTOP, desktopWidth(this.width, find(layout(), "sidebar")), layouts(), shared("harness.mobile-auto") !== false);
+    if (!to) return;
+    this.widthSince = Date.now();
+    run("layout.switch", { name: to });
   }
 
   render() {
@@ -60,7 +99,8 @@ export default class WorkspaceStatus extends MachineData {
       .child(svg("mods/harns-status/icons/git-pull-request.svg").size(13).flex_none().text_color(t.accent))
       .child(div().flex_none().text_color(t.foreground).child(`#${pr.number}`))
       .child(div().min_w(0).max_w(320).truncate().child(pr.title));
-    return h_flex().size_full().px(14).gap(16).items_center().bg(t.surface).text_size(11.8).text_color(t.muted)
+    return h_flex().id("status-root").size_full().px(14).gap(16).items_center().bg(t.surface).text_size(11.8).text_color(t.muted)
+      .on_size_change((size, cx) => this.watchWidth(size.width, cx))
       .child(label(space?.machine ? "hard-drive" : "monitor", space?.machine ?? shared("machine.local-label") ?? "This computer"))
       .when(Boolean(folder), el => el.child(label("folder", folder)))
       .when(Boolean(branch), el => el.child(label("branch", branch)))

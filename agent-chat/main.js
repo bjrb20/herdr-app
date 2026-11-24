@@ -1,6 +1,7 @@
 import { View, div, image } from "gpui-kit";
 import { set_theme, v_flex, h_flex, Popup } from "gpui-base";
-import { panes, focused, props, hc, theme, shared, setShared, appHome, openOverlay, window as appWindow, nextCommand, checking } from "herdr";
+import { panes, focused, props, hc, theme, shared, setShared, appHome, openOverlay, window as appWindow, nextCommand, checking, layout } from "herdr";
+import { isTouch } from "./touch.js";
 import { exists } from "fs/promises";
 import { switchTo, showView, shownView, adoptView, preferredView, sessionOf, chatKey, chatOn, sessionKey, SUPPORTED } from "./common.js";
 import { target, inputBox, interruptAgent, sendMessage, pressKeys, readScreen } from "./terminal.js";
@@ -221,18 +222,20 @@ export default class HerdrChat extends View {
     const glyph = programIcon(active?.program, 15, t.muted), badge = statusBadge(t, active?.status);
     const pane = active?.pane, zoomed = Boolean(pane && panes().find(p => p.pane === pane)?.zoomed);
     const bg = active ? bgRunning(this.reader.session) : 0;
+    // fork: the phone layout has no hover and its top bar holds the Chat | Terminal switch.
+    const touch = isTouch(layout());
     return h_flex().id("chat-header").h(42).px(14).gap(9).items_center().flex_none()
       .on_hover((hovered, cx) => { if (this.headerHovered !== hovered) { this.headerHovered = hovered; cx.notify(); } })
       .when(Boolean(glyph), el => el.child(glyph))
       .child(div().flex_1().min_w(0).truncate().text_size(13).text_color(t.muted).child(active?.title || active?.label || ""))
-      .when(Boolean(this.headerHovered && pane), el => el.children(paneButtons(t, pane, zoomed, "chat")))
+      .when(Boolean(this.headerHovered && pane) && !touch, el => el.children(paneButtons(t, pane, zoomed, "chat")))
       .when(bg > 0, el => el.child(h_flex().id("chat-bg").flex_none().h(22).px(8).gap(6).items_center().rounded(11)
         .border_1().border_color(t.accent).bg(t.accent + "1a").text_size(11.5).text_color(t.accent)
         .tooltip("Tasks this agent started in the background that have not reported back")
         .child(div().size(6).rounded(3).flex_none().bg(t.accent).loop("opacity", { from: 0.25, to: 1, period: 1200 }))
         .child(`${bg} running in background`)))
       .when(Boolean(badge), el => el.child(badge))
-      .when(chatOn(), el => el.child(viewToggle(t, "chat", "view", () => {}, () => switchTo("terminal", active ? sessionOf(active) : ""))));
+      .when(chatOn() && !touch, el => el.child(viewToggle(t, "chat", "view", () => {}, () => switchTo("terminal", active ? sessionOf(active) : ""))));
   }
 
   /**

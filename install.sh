@@ -23,6 +23,8 @@ for mod in "$src"/harns/mods/* "$src"/config/mods/*; do tree "$mod" "$home/mods/
 tree "$src/harns/brand-assets" "$home/brand-assets"
 put "$src/harns/layouts/harns.json" "$home/layouts/harns.json"
 put "$src/harns/layouts/harns.svg" "$home/layouts/harns.svg"
+put "$src/harns/layouts/harns-mobile.json" "$home/layouts/harns-mobile.json"
+put "$src/harns/layouts/harns-mobile.svg" "$home/layouts/harns-mobile.svg"
 tree "$src/config/layouts" "$home/layouts"
 put "$src/themes/matte-black.json" "$home/themes/matte-black.json"
 put "$src/harns/themes/harness.json" "$home/themes/harness.json"

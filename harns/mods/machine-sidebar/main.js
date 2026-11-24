@@ -10,6 +10,7 @@ import { look, changedHosts, machinesChanged } from "./turns.js";
 import { agentFolder } from "./sessions.js";
 import { NewMenu } from "./new-menu.js";
 import { find, narrow } from "./layout.js";
+import { TAP, isTouch, drawerOpen, tap, SWIPE, swipeTo } from "./touch.js";
 import { collectUsage, readMachineUsage, usageDays, usageDue, usagePlace } from "./token-usage.js";
 import { usageDetails, usageRailMark, usageStrip } from "./usage-card.js";
 import { contextText, healthBars, healthFill } from "./context-bar.js";
@@ -462,6 +463,7 @@ export default class Agents extends View {
     const key = `m:${machine.name ?? "@local"}`;
     return div().id(`mtrig-${key}`).relative().w_full()
       .on_hover((on, cx) => {
+        if (on && this.touch) return;
         if (on) { this.wantDetails(machine.name, cx); this.detailsEnter(key, cx); }
         else { if (this.muted === key) this.muted = null; this.detailsLeave(key, cx); }
       })
@@ -812,13 +814,13 @@ export default class Agents extends View {
     const pic = classic() ? icon(k.program, 14, color)
       : agentPic(t, k.program, 14, color, ring, true, hops ? this.hopFor(k.address) : null);
     const name = harnessSessionTitle(k) || k.name || k.template || k.program?.name || k.address;
-    const box = h_flex().id(`sub-${k.address}`).relative().h(26).flex_none().items_center().rounded(8)
+    const box = h_flex().id(`sub-${k.address}`).relative().h(tap(this.touch, 26)).flex_none().items_center().rounded(8)
       .when(on, (el) => el.bg(t.raised)).hover((s) => s.bg(t.hover)).cursor_pointer()
       .on_hover((over, cx) => {
         if (over) this.hoveredSub = k.address; else if (this.hoveredSub === k.address) this.hoveredSub = null;
         cx.notify();
       })
-      .on_click(() => this.peek(k.address));
+      .on_click(() => { if (this.tapped()) this.peek(k.address); });
     if (compact) return box.justify_center().tooltip(name).child(pic ?? this.status(t, { status: st }, true));
     return box
       .pl(classic() ? 17 * s.lines.length + 17 : 23 * s.lines.length + 9)
@@ -853,10 +855,12 @@ export default class Agents extends View {
       const on = p.pane === shown, name = p.program?.name || p.title || "shell", where = folderName(p.cwd);
       const pic = icon(p.program, 16, on ? t.accent : t.muted) ?? svg("mods/machine-sidebar/icons/terminal.svg").size(15).flex_none().text_color(on ? t.accent : t.muted);
       const open = () => {
+        if (!this.tapped()) return;
         run("pane.focus", { pane: p.pane });
         if (find(layout(), "chat-view")) run("layout.select", { stack: "chat-view", child: "terminal-panel" });
+        this.closeDrawer();
       };
-      const box = h_flex().id(`term-${p.pane}`).h(28).flex_none().items_center().rounded(6).border_l(2)
+      const box = h_flex().id(`term-${p.pane}`).h(tap(this.touch, 28)).flex_none().items_center().rounded(6).border_l(2)
         .border_color(on && compact ? t.accent : t.surface).when(on, (el) => el.bg(compact ? t.selected : t.raised))
         .hover((s) => s.bg(t.hover)).cursor_pointer()
         .tooltip([name, p.title && p.title !== name ? p.title : "", p.cwd].filter(Boolean).join(" · "))
@@ -869,19 +873,33 @@ export default class Agents extends View {
     });
   }
 
-  /** The pin (or unpin) button a hovered agent line shows in place of its status mark. */
+  /** fork: on the phone layout, a pick in the agent list closes the list and shows the agent. */
+  closeDrawer() {
+    if (drawerOpen(layout())) run("layout.select", { stack: "mobile-body", child: "chat-view" });
+  }
+
+  /** fork: whether a press that just ended was a tap, not the end of a swipe that scrolled the list (touch only). */
+  tapped() {
+    return !this.swiped;
+  }
+
+  /**
+   * The pin (or unpin) button a hovered agent line shows in place of its status mark. fork: with touch it shows on
+   * every line, 44 px square.
+   */
   pinButton(t, address) {
     const isPinned = this.pins.includes(address);
-    return div().id(`pin-${address}`).size(14).flex_none().flex().items_center().justify_center().rounded(4)
+    return div().id(`pin-${address}`).size(tap(this.touch, 14)).flex_none().flex().items_center().justify_center().rounded(this.touch ? 8 : 4)
       .text_color(t.dim).cursor_pointer().hover((s) => s.bg(t.hover).text_color(t.foreground))
       .tooltip(isPinned ? "Unpin" : "Pin to the top")
       .on_click((_e, cx) => {
         cx.stop_propagation();
+        if (!this.tapped()) return;
         this.setPins(isPinned ? this.pins.filter((p) => p !== address) : [...this.pins, address]);
         this.hovered = null;
         cx.notify();
       })
-      .child(svg(`mods/machine-sidebar/icons/${isPinned ? "pin-off" : "pin"}.svg`).size(12));
+      .child(svg(`mods/machine-sidebar/icons/${isPinned ? "pin-off" : "pin"}.svg`).size(this.touch ? 16 : 12));
   }
 
   /**
@@ -912,6 +930,14 @@ export default class Agents extends View {
     if (props()?.loginBar) return this.loginBar(t);
     if (this.menu) return this.menu.render();
     const collapsed = narrow();
+    const root = layout();
+    this.touch = isTouch(root);
+    const shownNow = drawerOpen(root);
+    if (this.touch && shownNow && !this.drawerWas) {
+      this.slideX = -320;
+      this.slideTask = cx.spawn(async (cx) => { await cx.sleep(16); this.slideX = 0; cx.notify(); });
+    }
+    this.drawerWas = shownNow;
     this.hopping = false;
     this.hopSeen = new Set();
     let list = agents();
@@ -943,7 +969,8 @@ export default class Agents extends View {
       const open = !this.folded.has(a.address);
       return div()
         .id(`fold-${a.address}`)
-        .h(18)
+        .h(tap(this.touch, 18))
+        .when(this.touch, (el) => el.min_w(TAP).justify_center())
         .px(3)
         .gap(3)
         .flex()
@@ -997,7 +1024,7 @@ export default class Agents extends View {
       const barWidth = pic ? 14 : 36;
       const bar = used == null ? null : contextBar(t, used, barWidth).tooltip(`Context: ${contextText(used)}`);
       const machineOf = x => x.includes("/") ? x.split("/")[0] : "";
-      const draggable = !isPinned;
+      const draggable = !isPinned && !this.touch;
       const dragging = this.drag?.moved && this.drag.address === a.address;
       const dropHere = this.drag?.moved && this.drop?.target === a.address;
       const slide = this.slides?.[a.address];
@@ -1010,17 +1037,18 @@ export default class Agents extends View {
         .gap(2)
         .flex_none()
         .rounded(6)
+        .when(this.touch, (el) => el.min_h(TAP).justify_center())
         .border_l(2).border_color(a.focused ? t.accent : t.surface)
         .when(a.focused, (el) => el.bg(t.selected))
         .when(dragging, (el) => el.opacity(0.45))
         .cursor_pointer()
         .hover((s) => s.bg(t.hover))
         .on_hover((on, cx) => {
-          if (on) { this.hovered = a.address; this.detailsEnter(a.address, cx); }
+          if (on) { this.hovered = a.address; if (!this.touch) this.detailsEnter(a.address, cx); }
           else { if (this.hovered === a.address) this.hovered = null; this.detailsLeave(a.address, cx); }
           cx.notify();
         })
-        .child(this.hang(a.address, this.agentDetails(t, a, all, name)))
+        .when(!this.touch, (el) => el.child(this.hang(a.address, this.agentDetails(t, a, all, name))))
         .when(draggable, el => el
           .on_mouse_down("left", (e) => { this.drag = { address: a.address, machine: machineOf(a.address), y: e.position.y, moved: false }; this.drop = null; })
           .on_mouse_move((e, cx) => {
@@ -1042,7 +1070,9 @@ export default class Agents extends View {
           }))
         .on_click(() => {
           if (this.dragged) { this.dragged = false; return; }
+          if (!this.tapped()) return;
           run("pane.focus", { pane: a.pane });
+          this.closeDrawer();
         })
         .when(dropHere, el => el.child(div().absolute().left(6).right(6).h(2).rounded_full().bg(t.accent).when(this.drop.after, d => d.bottom(-1)).when(!this.drop.after, d => d.top(-1))));
       if (collapsed) {
@@ -1065,7 +1095,8 @@ export default class Agents extends View {
             })).child(pic)))
           .child(div().flex_1().min_w(0).truncate().text_color(idle ? t.muted : t.foreground).child(name))
           .when(subs.length > 0, el => el.child(fold(a, subs)))
-          .child(this.hovered === a.address ? pin : hops || finished || asks ? div().size(14).flex_none() : this.status(t, a)))
+          .child(((mark) => this.touch ? h_flex().flex_none().gap(2).items_center().child(mark).child(pin)
+            : this.hovered === a.address ? pin : mark)(hops || finished || asks ? div().size(14).flex_none() : this.status(t, a))))
         .when(!oneLine, line => line.child(h_flex().w_full().gap(8).items_center().text_size(11.5).text_color(t.dim)
           .when(Boolean(pic), el => el.child(h_flex().w(16).flex_none().ml(-2).mr(2).justify_center().when(Boolean(bar), c => c.child(bar))))
           .child(h_flex().flex_1().min_w(0).gap(10).items_center().overflow_hidden()
@@ -1127,7 +1158,7 @@ export default class Agents extends View {
         .id(g.id)
         .px(8)
         .pt(8)
-        .h(30)
+        .h(tap(this.touch, 30))
         .flex_none()
         .gap(6)
         .items_center()
@@ -1159,7 +1190,7 @@ export default class Agents extends View {
           .child(svg(`mods/machine-sidebar/icons/chevron-${open ? "down" : "right"}.svg`).size(12).flex_none().text_color(t.dim))))
         .when(isMachine && g.machine?.layout === "ready", el => el.child(div()
           .id(`add-${g.id}`)
-          .size(14)
+          .size(tap(this.touch, 14))
           .flex_none()
           .rounded(5)
           .flex()
@@ -1183,7 +1214,7 @@ export default class Agents extends View {
           const state = (this.hosts[name]?.state ?? g.machine.layout).replace(/_/g, " ");
           return el.child(div()
             .id(`retry-${g.id}`)
-            .size(14)
+            .size(tap(this.touch, 14))
             .flex_none()
             .rounded(5)
             .flex()
@@ -1227,14 +1258,19 @@ export default class Agents extends View {
       const c = (shared("space.colors") ?? {})[s.id];
       const color = !c ? t.dim : c.startsWith("#") ? c : (t[c] ?? t.dim);
       const real = !s.id.startsWith("other-");
-      return h_flex().id(`space-${s.id}`).h(26).mt(6).px(8).gap(8).flex_none().items_center().rounded(6)
-        .when(real, (el) => el.cursor_pointer().hover((h) => h.bg(t.hover)).on_click(() => run("space.select", { id: s.id })))
+      return h_flex().id(`space-${s.id}`).h(tap(this.touch, 26)).mt(6).px(8).gap(8).flex_none().items_center().rounded(6)
+        .when(real, (el) => el.cursor_pointer().hover((h) => h.bg(t.hover)).on_click(() => {
+          if (!this.tapped()) return;
+          run("space.select", { id: s.id });
+          if (this.touch && a?.pane) { run("pane.focus", { pane: a.pane }); this.closeDrawer(); }
+        }))
         .child(div().size(16).flex_none().rounded(4).bg(color).flex().items_center().justify_center()
           .text_size(10).font_bold().text_color("#ffffff").child(([...(s.name || "?")][0] ?? "?").toUpperCase()))
         .child(div().flex_1().min_w(0).truncate().text_size(12.5).font_semibold().text_color(s.active ? t.foreground : t.muted).child(s.name))
         .when(Boolean(a), (el) => el
           .on_hover((on, cx) => { if (on) this.hovered = a.address; else if (this.hovered === a.address) this.hovered = null; cx.notify(); })
-          .child(this.hovered === a.address ? this.pinButton(t, a.address) : this.status(t, a)));
+          .child(this.touch ? h_flex().flex_none().gap(2).items_center().child(this.status(t, a)).child(this.pinButton(t, a.address))
+            : this.hovered === a.address ? this.pinButton(t, a.address) : this.status(t, a)));
     };
     /** Under an open machine: each space, then its lines in the tab bar's order, one line each. */
     const spaceRows = (g) => {
@@ -1253,7 +1289,7 @@ export default class Agents extends View {
           .when(classic(), el => el.rounded(0).bg(t.raised).border_color(t.raised).hover(s => s.bg(t.hover)))
           .when(!classic(), el => el.border_color("#00000000").hover(s => s.bg(t.hover)))
           .relative().cursor_pointer()
-          .on_mouse_down("left", (e) => { this.mdrag = { key: g.machine.name ?? "", y: e.position.y, moved: false }; this.mdrop = null; })
+          .on_mouse_down("left", (e) => { if (this.touch) return; this.mdrag = { key: g.machine.name ?? "", y: e.position.y, moved: false }; this.mdrop = null; })
           .on_mouse_move((e, cx) => {
             const d = this.mdrag;
             if (!d) return;
@@ -1274,6 +1310,7 @@ export default class Agents extends View {
           })
           .on_click((_e, cx) => {
             if (this.mdragged) { this.mdragged = false; return; }
+            if (!this.tapped()) return;
             this.folded.has(g.id) ? this.folded.delete(g.id) : this.folded.add(g.id);
             cx.notify();
           })
@@ -1292,10 +1329,12 @@ export default class Agents extends View {
       ]));
 
     return v_flex()
+      .id("agents-root")
       .size_full()
       .min_h(0)
       .bg(t.surface)
-      .text_size(13)
+      .when(this.touch, (el) => el.relative().left(this.slideX ?? 0).transition("left", { duration: 220, easing: "ease-out" }))
+      .text_size(this.touch ? 14 : 13)
       .child(div().h(10).flex_none())
       .when(list.length === 0 && !collapsed, (el) =>
         el.child(div().px(12).text_size(12).text_color(t.dim).child("No agent status yet. Agents show up here when they report their status. Older versions and agents inside tmux may not.")),
@@ -1309,6 +1348,7 @@ export default class Agents extends View {
    * wherever more is out of sight that way.
    */
   scrollArea(t, collapsed, rows) {
+    if (this.touch) return this.swipeArea(t, rows);
     const max = Math.max(0, this.rowsH - this.viewH);
     if (this.scrollY > max) this.scrollY = max;
     const above = this.scrollY > 1, below = this.scrollY < max - 1;
@@ -1332,6 +1372,34 @@ export default class Agents extends View {
           .children(rows)))
       .when(above, el => el.child(fade(true)))
       .when(below, el => el.child(fade(false)));
+  }
+
+  /**
+   * fork: the list on the phone layout. A touch screen sends a finger's drag as a mouse drag, not a scroll, so the
+   * list moves with the drag itself; a press that moved more than SWIPE px is a swipe, and the lines ignore its release.
+   */
+  swipeArea(t, rows) {
+    const room = Math.max(0, this.rowsH - this.viewH);
+    if (this.scrollY > room) this.scrollY = room;
+    const end = (cx) => { if (this.swipe) { this.swipe = null; cx.notify(); } };
+    return v_flex().id("ag-swipe").flex_1().min_h(0).px(8).overflow_hidden()
+      .on_size_change((size, cx) => { if (size.height !== this.viewH) { this.viewH = size.height; cx.notify(); } })
+      .on_scroll_wheel((e, cx) => { this.scrollY = swipeTo(this.scrollY, e.delta?.y ?? 0, room); cx.notify(); })
+      .on_mouse_down("left", (e) => { this.swipe = { y: e.position.y, from: this.scrollY }; this.swiped = false; })
+      .on_mouse_move((e, cx) => {
+        const s = this.swipe;
+        if (!s) return;
+        const dy = e.position.y - s.y;
+        if (!this.swiped && Math.abs(dy) <= SWIPE) return;
+        this.swiped = true;
+        this.scrollY = swipeTo(s.from, dy, room);
+        cx.notify();
+      })
+      .on_mouse_up("left", (_e, cx) => end(cx))
+      .on_hover((on, cx) => { if (!on) end(cx); })
+      .child(v_flex().w_full().flex_none().relative().top(-this.scrollY)
+        .on_size_change((size, cx) => { if (size.height !== this.rowsH) { this.rowsH = size.height; cx.notify(); } })
+        .children(rows));
   }
 
   /** Redraws only when a fade comes or goes. */

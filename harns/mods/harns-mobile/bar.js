@@ -1,0 +1,37 @@
+/** The smallest tap target, in logical px, on each side. */
+export const TAP = 44;
+
+/** The node with this id in a layout tree, or null. */
+export function find(node, id) {
+  if (node?.id === id) return node;
+  for (const child of node?.children ?? []) {
+    const found = find(child, id);
+    if (found) return found;
+  }
+  return null;
+}
+
+/** The phone layout's state from its tree: whether the agent list shows, and which of Chat or Terminal. */
+export function barState(root) {
+  return {
+    drawer: find(root, "mobile-body")?.active === "drawer",
+    view: find(root, "chat-view")?.active === "chat-panel" ? "chat" : "terminal",
+  };
+}
+
+/**
+ * The top bar's controls, left to right, each at least TAP px both ways. `command` is the [name, args] a tap runs, or
+ * null when the tap has nothing to do. `canChat`: the focused terminal is an agent the chat can show.
+ */
+export function barControls({ drawer, view, canChat }) {
+  const menu = {
+    id: "menu", icon: drawer ? "x" : "sidebar", label: drawer ? "Close the agent list" : "Open the agent list",
+    w: TAP, h: TAP, on: drawer, command: ["layout.select", { stack: "mobile-body", child: drawer ? "chat-view" : "drawer" }],
+  };
+  if (drawer) return [menu];
+  const part = (id, label, icon, enabled) => {
+    const on = view === id;
+    return { id, label, icon, w: 84, h: TAP, on, enabled, command: on || !enabled ? null : ["agent-chat.toggle", {}] };
+  };
+  return [menu, part("chat", "Chat", "message", canChat), part("terminal", "Terminal", "terminal", true)];
+}

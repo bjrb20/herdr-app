@@ -9,6 +9,7 @@ import { osOf } from "./os.js";
 import { look, changedHosts, machinesChanged } from "./turns.js";
 import { agentFolder } from "./sessions.js";
 import { NewMenu } from "./new-menu.js";
+import { withParked } from "./parked.js";
 import { find, narrow } from "./layout.js";
 import { TAP, isTouch, drawerOpen, tap, SWIPE, swipeTo } from "./touch.js";
 import { collectUsage, readMachineUsage, usageDays, usageDue, usagePlace } from "./token-usage.js";
@@ -28,8 +29,9 @@ function calm(a, terms) {
 /** herdr's agents, with calm() applied. */
 function agents() {
   const terms = terminals();
-  return herdrAgents().map((a) => calm(a, terms));
+  return withParked(herdrAgents().map((a) => calm(a, terms)), shared("herdr-chat.panes"), terms, panes(), spaces());
 }
+
 
 
 const localMachineLabel = () => shared("machine.local-label") ?? "This computer";
@@ -277,7 +279,11 @@ export default class Agents extends View {
     const here = shown.includes("/") ? shown.split("/")[0] : "";
     const at = listed.findIndex(m => m.machine === here);
     const next = at < 0 ? (dir > 0 ? 0 : listed.length - 1) : (at + dir + listed.length) % listed.length;
-    if (next !== at) run("agent.focus", { terminal: listed[next].top });
+    if (next === at) return;
+    // fork: an agent shown as a chat pane has no terminal pane for agent.focus.
+    const top = list.find((a) => a.address === listed[next].top);
+    if (top?.pane && !panes().some((p) => p.terminal === top.address)) run("pane.focus", { pane: top.pane });
+    else run("agent.focus", { terminal: listed[next].top });
   }
 
   /**

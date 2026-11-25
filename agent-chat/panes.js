@@ -1,0 +1,79 @@
+/**
+ * Chat | Terminal per pane. Herdr gives each pane one body for its whole life: a terminal or a mod. So a pane shows an
+ * agent's chat as a chat pane: an agent-chat mod pane (props {chat: <terminal>, id}) in the place where the agent's
+ * terminal pane was. The terminal keeps running without a pane (terminal.park) and gets one back on the toggle
+ * (terminal.keep). Herdr saves mod panes with their tab, so a pane's view stays across focus changes, layout
+ * switches and restarts. The shared key CHAT_PANES maps each chat pane to its agent.
+ *
+ * This file has no herdr import, so node tests can load it.
+ */
+
+export const CHAT_PANES = "herdr-chat.panes";
+
+/** The registry from its shared value: {[pane]: {terminal, id, tab, name}}. Bad entries are left out. */
+export function chatPanes(value) {
+  const out = {};
+  if (!value || typeof value !== "object") return out;
+  for (const [pane, e] of Object.entries(value)) if (e && typeof e.terminal === "string" && e.terminal) out[pane] = e;
+  return out;
+}
+
+/** The registry entry of a chat pane, or null when the pane is not one. */
+export function chatEntry(map, pane) {
+  return (pane && map[pane]) || null;
+}
+
+/** Which view a pane shows: "chat" for a chat pane, "terminal" for a terminal pane, null for another mod pane. */
+export function viewOf(p, map) {
+  if (!p) return null;
+  if (p.mod === "agent-chat" && chatEntry(map, p.pane)) return "chat";
+  return p.terminal ? "terminal" : null;
+}
+
+/**
+ * What a toggle on the focused pane does, or null for nothing:
+ * - {kind: "chat", pane, terminal, tab, name}: put a chat pane in the place of this agent's terminal pane.
+ * - {kind: "terminal", pane, terminal, shown}: put the terminal back in the place of this chat pane. `shown` is the
+ *   agent's terminal pane when it has one already (a chat opened beside it), else null.
+ * `supported(app)`: the chat can show this program. `chatOn`: herdr-chat.chat is not false.
+ */
+export function toggleStep({ pane, panes, map, chatOn, supported }) {
+  const p = panes.find(x => x.pane === pane);
+  if (!p) return null;
+  const view = viewOf(p, map);
+  if (view === "chat") {
+    const e = chatEntry(map, p.pane);
+    const shown = panes.find(x => x.terminal === e.terminal)?.pane ?? null;
+    return { kind: "terminal", pane: p.pane, terminal: e.terminal, shown };
+  }
+  if (view === "terminal" && chatOn && supported(p.app)) return { kind: "chat", pane: p.pane, terminal: p.terminal, tab: p.tab, name: p.name ?? null };
+  return null;
+}
+
+/** The chat pane a split made: a new agent-chat mod pane in that tab, or null while it isn't there yet. */
+export function newChatPane(before, panes, tab) {
+  return panes.find(x => !before.has(x.pane) && x.mod === "agent-chat" && x.tab === tab)?.pane ?? null;
+}
+
+/** A chat pane of this agent, the focused one first, or null. */
+export function chatPaneOf(map, panes, terminal) {
+  const mine = panes.filter(x => x.mod === "agent-chat" && chatEntry(map, x.pane)?.terminal === terminal);
+  return (mine.find(x => x.focused) ?? mine[0])?.pane ?? null;
+}
+
+/**
+ * The registry without the entries of chat panes that are gone. Only a tab Herdr still shows panes of can lose
+ * entries: while panes() is loading (a restart, a remote machine) every entry stays.
+ */
+export function pruned(map, panes) {
+  const ids = new Set(panes.map(x => x.pane)), tabs = new Set(panes.map(x => x.tab));
+  const out = {};
+  for (const [pane, e] of Object.entries(map)) if (ids.has(pane) || !e.tab || !tabs.has(e.tab)) out[pane] = e;
+  return out;
+}
+
+/** The agent a pane shows: its terminal, or a chat pane's agent. */
+export function agentOfPane(p, map) {
+  if (!p) return null;
+  return p.terminal ?? chatEntry(map, p.pane)?.terminal ?? null;
+}

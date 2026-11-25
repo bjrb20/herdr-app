@@ -1,9 +1,11 @@
 import { View, div, image } from "gpui-kit";
 import { set_theme, v_flex, h_flex, Popup } from "gpui-base";
-import { panes, focused, props, hc, theme, shared, setShared, appHome, openOverlay, window as appWindow, nextCommand, checking, layout } from "herdr";
+import { panes, focused, props, hc, theme, terminals, shared, setShared, appHome, openOverlay, window as appWindow, nextCommand, checking, layout } from "herdr";
 import { isTouch } from "./touch.js";
 import { exists } from "fs/promises";
-import { switchTo, showView, shownView, adoptView, preferredView, sessionOf, chatKey, chatOn, sessionKey, SUPPORTED } from "./common.js";
+import { switchTo, showView, shownView, adoptView, sessionOf, chatKey, chatOn, SUPPORTED } from "./common.js";
+import { toggleStep, chatEntry } from "./panes.js";
+import { chatMap, pruneChatPanes, openChatPane, closeChatPane, togglePane, requestToggle, notifyError, closeIfGone } from "./pane-chat.js";
 import { target, inputBox, interruptAgent, sendMessage, pressKeys, readScreen } from "./terminal.js";
 import { keyRows, splitCode, withCopyRows, stepRows, stepText, withoutRetracted } from "./model/transcript.js";
 import { runsWith, switchCommand, tokens } from "./model/runs-with.js";
@@ -44,30 +46,85 @@ export default class HerdrChat extends View {
   init(_props, cx) {
     try { this.initInner(cx); }
     catch (e) { this.initError = String(e?.stack ?? e); }
-    // fork: keys.json "agent-chat.toggle" flips Chat and Terminal, as the header buttons do.
-    if (!checking()) cx.spawn(async cx => { for (;;) { if (await nextCommand() === "toggle") this.toggleView(); cx.notify(); } });
+    // fork: keys.json "agent-chat.toggle" flips the focused pane between Chat and Terminal, as the header buttons do;
+    // "agent-chat.chat-beside" opens a chat pane next to the focused agent's terminal pane.
+    if (!checking()) cx.spawn(async cx => {
+      for (;;) {
+        const c = await nextCommand();
+        try { if (c === "toggle") await this.toggleView(cx); else if (c === "chat-beside") await this.chatBeside(cx); }
+        catch (e) { if (this.reader) this.note = String(e?.message ?? e); }
+        cx.notify();
+      }
+    });
   }
 
   /**
-   * fork: only one shown copy acts. In Chat that is the chat panel; in Terminal it is the header of the focused pane,
-   * and only for an agent the chat can show.
+   * fork: Chat | Terminal per pane (panes.js). One copy acts on a toggle: the global chat panel while the layout's
+   * chat-view stack shows it (the old whole-window chat: back to the panes); else the header of the pane, when it is
+   * an agent's terminal pane; else the chat pane itself, which first gives its draft back to the agent's input box.
    */
-  toggleView() {
-    const shown = shownView();
-    if (this.diagram || !shown) return;
-    if (this.asHeader) {
-      if (shown !== "terminal") return;
-      const p = panes().find(x => x.pane === props()?.pane);
-      if (p?.focused && SUPPORTED[p.app] && chatOn()) switchTo("chat", sessionKey(p.terminal));
+  async toggleView(cx) {
+    if (this.diagram) return;
+    const stack = shownView();
+    if (!this.asHeader && !this.pin) {
+      if (stack === "chat") { const active = target(); switchTo("terminal", active ? sessionOf(active) : ""); }
       return;
     }
-    if (shown !== "chat") return;
+    if (stack === "chat") return;
+    const pane = togglePane(), map = chatMap();
+    const step = toggleStep({ pane, panes: panes(), map, chatOn: chatOn(), supported: app => Boolean(SUPPORTED[app]) });
+    if (!step) return;
+    if (step.kind === "chat") {
+      if (!this.asHeader || props()?.pane !== step.pane) return;
+      const error = await openChatPane(step, cx);
+      if (error) notifyError(error);
+      return;
+    }
+    if (!this.pin || chatEntry(map, step.pane)?.id !== this.pinId) return;
+    await this.giveDraftBack(cx);
+    const error = await closeChatPane(step, cx);
+    if (error) this.note = error;
+  }
+
+  /** "agent-chat.chat-beside": a chat pane to the right of the focused agent's terminal pane, which stays. */
+  async chatBeside(cx) {
+    if (!this.asHeader || shownView() === "chat") return;
+    const step = toggleStep({ pane: focused()?.pane, panes: panes(), map: chatMap(), chatOn: chatOn(), supported: app => Boolean(SUPPORTED[app]) });
+    if (step?.kind !== "chat" || props()?.pane !== step.pane) return;
+    const error = await openChatPane(step, cx, true);
+    if (error) notifyError(error);
+  }
+
+  /** A chat pane's draft into the agent's input box before its terminal comes back, as a switch to Terminal does. */
+  async giveDraftBack(cx) {
+    const t = target();
+    if (!t || !canMirror(t.harness) || this.sending || this.card.choices) return;
+    this.composer.pushDraft(t, sessionOf(t), cx);
+    await this.composer.mirrorChain;
+  }
+
+  /** "chat" or "terminal": a chat pane is always a chat; the layout's chat panel follows herdr-chat.mode. */
+  mode() {
+    return this.pin ? "chat" : shared("herdr-chat.mode");
+  }
+
+  /** The Terminal button: a chat pane flips back to its terminal; the chat panel shows the panes again. */
+  showTerminal() {
+    if (this.pin) { requestToggle(this.ownPane()); return; }
     const active = target();
     switchTo("terminal", active ? sessionOf(active) : "");
   }
 
+  /** This chat pane's id, from the registry. */
+  ownPane() {
+    const map = chatMap();
+    return Object.keys(map).find(k => map[k].id === this.pinId) ?? null;
+  }
+
   initInner(cx) {
-    if (isHeader(props())) { this.asHeader = true; this.hovered = false; return; }
+    if (isHeader(props())) { this.asHeader = true; this.hovered = false; cx.timer.every(2000, () => pruneChatPanes()); return; }
+    // fork: a chat pane (panes.js) shows one agent, whichever pane has the keyboard.
+    if (props()?.chat) { this.pin = props().chat; this.pinId = props().id ?? ""; }
     if (isDiagramViewer(props())) { this.diagram = new DiagramViewer(cx); return; }
     this.list = new ChatList();
     this.reader = new SessionReader(this);
@@ -77,11 +134,15 @@ export default class HerdrChat extends View {
     if (props()?.backdrop) this.backdrop = cx.new(BackdropView, { dim: BACKDROP_DIM, sceneKey: BACKDROP_SCENE });
     this.visit = shared("herdr-chat.visit");
     this.refresh(cx);
+    // fork: a chat pane whose agent ended closes after 3 s without it.
+    if (this.pin) cx.timer.every(1000, () => {
+      this.missing = terminals().some(x => x.address === this.pin) ? 0 : (this.missing ?? 0) + 1;
+      if (this.missing >= 3) closeIfGone(this.ownPane(), this.pin);
+    });
     cx.timer.every(1500, cx => inputHighlight(cx));
     cx.timer.every(100, cx => {
       noticeTerminals();
-      this.applyView();
-      this.noticeStack();
+      if (!this.pin) this.noticeStack();
       this.composer.mirrorOnSwitch(cx);
       const t = target();
       if (chatKey(t) !== this.key || this.reader.needsFirstRead || this.composer.pendingDraft) this.refresh(cx);
@@ -92,7 +153,7 @@ export default class HerdrChat extends View {
       this.noticeVisit();
       const cue = this.reader.readCue();
       if (cue !== this.shownCue) { this.shownCue = cue; cx.notify(); }
-      if (shared("herdr-chat.mode") !== "chat") return;
+      if (this.mode() !== "chat") return;
       this.markSeen(t);
       if (hasQueuedDiagrams() && !this.drawingDiagram) {
         this.drawingDiagram = true;
@@ -140,14 +201,6 @@ export default class HerdrChat extends View {
     this.card.clear();
   }
 
-  applyView() {
-    const f = focused(), t = target();
-    const focus = `${f?.space ?? ""}:${f?.tab ?? ""}:${t ? sessionOf(t) : "-"}`;
-    if (focus === this.viewFocus) return;
-    this.viewFocus = focus;
-    showView(t ? preferredView(sessionOf(t)) : "terminal");
-  }
-
   /**
    * The stack switched by something other than the chat (Alt+Left/Right, the sidebar's terminals): adopt it as the
    * mode. Only on a change, and only when it differs from the mode, so the chat's own switches (which set the mode
@@ -157,7 +210,9 @@ export default class HerdrChat extends View {
     const shown = shownView(), was = this.lastStack;
     if (shown === was) return;
     this.lastStack = shown;
-    if (was === undefined || !shown) return;
+    // fork: the stack no longer follows the mode (Chat | Terminal is per pane), so the mode follows the stack at start.
+    if (was === undefined) { if (shown && shown !== shared("herdr-chat.mode")) setShared("herdr-chat.mode", shown); return; }
+    if (!shown) return;
     if (shown === "chat" && !chatOn()) return showView("terminal");
     if (shown === shared("herdr-chat.mode")) return;
     const t = target();
@@ -235,7 +290,8 @@ export default class HerdrChat extends View {
         .child(div().size(6).rounded(3).flex_none().bg(t.accent).loop("opacity", { from: 0.25, to: 1, period: 1200 }))
         .child(`${bg} running in background`)))
       .when(Boolean(badge), el => el.child(badge))
-      .when(chatOn() && !touch, el => el.child(viewToggle(t, "chat", "view", () => {}, () => switchTo("terminal", active ? sessionOf(active) : ""))));
+      // fork: a chat pane's own pane header holds its switch.
+      .when(chatOn() && !touch && !this.pin, el => el.child(viewToggle(t, "chat", "view", () => {}, () => this.showTerminal())));
   }
 
   /**

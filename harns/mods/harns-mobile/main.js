@@ -1,7 +1,7 @@
 import { View, div, svg } from "gpui-kit";
 import { h_flex } from "gpui-base";
 import { agents, terminals, focused, layout, layouts, run, theme, shared } from "herdr";
-import { TAP, barState, barControls, find } from "./bar.js";
+import { TAP, barState, barControls, chatAgentOf, find } from "./bar.js";
 import { SETTLE_MS, layoutFor, MOBILE } from "./width-switch.js";
 
 /** A terminal's name for the bar: its core name, else its program's, else its address. */
@@ -48,8 +48,11 @@ export default class MobileBar extends View {
 
   render() {
     const t = theme();
-    const state = barState(layout());
-    const agent = agents().find((a) => a.address === focused()?.agent);
+    // fork: Chat | Terminal is per pane; a chat pane's agent counts as the focused one.
+    const chatAgent = chatAgentOf(shared("herdr-chat.panes"), focused()?.pane);
+    const state = barState(layout(), chatAgent);
+    const address = chatAgent ?? focused()?.agent;
+    const agent = agents().find((a) => a.address === address);
     const controls = barControls({ ...state, canChat: Boolean(agent) && shared("herdr-chat.chat") !== false });
     const title = state.drawer ? "Agents" : agent ? nameOf(agent.address) : nameOf(focused()?.terminal);
     const button = (c, round) => h_flex().id(`mobile-${c.id}`).w(c.w).h(c.h).flex_none().gap(6).items_center().justify_center()

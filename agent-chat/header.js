@@ -2,7 +2,10 @@ import { div } from "gpui-kit";
 import { h_flex } from "gpui-base";
 import { panes, props, run, theme, home, layout } from "herdr";
 import { isTouch } from "./touch.js";
-import { SUPPORTED, switchTo, sessionKey, chatOn } from "./common.js";
+import { SUPPORTED, chatOn } from "./common.js";
+import { chatEntry } from "./panes.js";
+import { chatMap, requestToggle } from "./pane-chat.js";
+import { agentTargets } from "./terminal.js";
 import { programIcon, paneButtons, statusBadge, viewToggle } from "./ui/primitives.js";
 
 function folder(cwd) {
@@ -17,8 +20,12 @@ export function terminalHeader(view) {
   const t = theme();
   const p = panes().find(x => x.pane === props()?.pane);
   if (!p) return div();
-  const name = ((p.program?.agent || p.program?.shell) && p.program.name) || p.title || p.program?.name || "shell";
-  const pic = programIcon(p.program, 14, t.dim), badge = statusBadge(t, p.status), pane = p.pane;
+  // fork: a chat pane's header names its agent, and its switch shows Chat.
+  const chat = chatEntry(chatMap(), p.pane);
+  const agent = chat ? agentTargets().find(x => x.address === chat.terminal) : null;
+  const shows = agent ? { ...p, program: agent.program, title: agent.title, status: agent.status, app: agent.app, cwd: agent.cwd } : p;
+  const name = ((shows.program?.agent || shows.program?.shell) && shows.program.name) || shows.title || shows.program?.name || "shell";
+  const pic = programIcon(shows.program, 14, t.dim), badge = statusBadge(t, shows.status), pane = p.pane;
   // fork: the phone layout has no hover and its top bar holds the Chat | Terminal switch.
   const touch = isTouch(layout());
   return h_flex().id(`pane-head-${pane}`).size_full().px(14).gap(9).items_center()
@@ -27,8 +34,9 @@ export function terminalHeader(view) {
     .on_click(() => run("pane.focus", { pane }))
     .when(Boolean(pic), el => el.child(pic))
     .child(div().flex_none().truncate().max_w(260).font_medium().text_color(t.foreground).child(name))
-    .child(div().flex_1().truncate().text_color(t.dim).child(folder(p.cwd)))
-    .when(Boolean(view.hovered) && !touch, el => el.children(paneButtons(t, pane, p.zoomed, `ph-${pane}`)))
+    .child(div().flex_1().truncate().text_color(t.dim).child(folder(shows.cwd)))
+    .when(Boolean(view.hovered) && !touch, el => el.children(paneButtons(t, pane, p.zoomed, `ph-${pane}`, { close: !chat })))
     .when(Boolean(badge), el => el.child(badge))
-    .when(Boolean(SUPPORTED[p.app]) && chatOn() && !touch, el => el.child(viewToggle(t, "terminal", `view-${pane}`, () => switchTo("chat", sessionKey(p.terminal)), () => {})));
+    .when(Boolean(chat) && !touch, el => el.child(viewToggle(t, "chat", `view-${pane}`, () => {}, () => requestToggle(pane))))
+    .when(!chat && Boolean(SUPPORTED[p.app]) && chatOn() && !touch, el => el.child(viewToggle(t, "terminal", `view-${pane}`, () => requestToggle(pane), () => {})));
 }

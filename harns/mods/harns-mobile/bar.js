@@ -11,12 +11,21 @@ export function find(node, id) {
   return null;
 }
 
-/** The phone layout's state from its tree: whether the agent list shows, and which of Chat or Terminal. */
-export function barState(root) {
+/**
+ * The phone layout's state: whether the agent list shows, and which of Chat or Terminal. `chatAgent`: the agent the
+ * focused pane shows as a chat (agent-chat's per-pane Chat | Terminal), or null; the chat-view stack's chat panel
+ * (the whole-window chat) counts too.
+ */
+export function barState(root, chatAgent = null) {
   return {
     drawer: find(root, "mobile-body")?.active === "drawer",
-    view: find(root, "chat-view")?.active === "chat-panel" ? "chat" : "terminal",
+    view: chatAgent || find(root, "chat-view")?.active === "chat-panel" ? "chat" : "terminal",
   };
+}
+
+/** The agent a chat pane shows, from agent-chat's registry (the shared key herdr-chat.panes), or null. */
+export function chatAgentOf(map, pane) {
+  return (pane && map && typeof map === "object" && map[pane]?.terminal) || null;
 }
 
 /**

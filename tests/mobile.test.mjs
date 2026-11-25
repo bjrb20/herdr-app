@@ -97,21 +97,22 @@ test("Chat is off for a terminal the chat cannot show", () => {
 });
 
 test("the bar reads its state from the phone layout", () => {
-  assert.deepEqual(barState(mobile), { drawer: false, view: "terminal" });
+  assert.deepEqual(barState(mobile), { drawer: false, board: false, view: "terminal" });
   const open = structuredClone(mobile);
   find(open, "mobile-body").active = "drawer";
   find(open, "chat-view").active = "chat-panel";
-  assert.deepEqual(barState(open), { drawer: true, view: "chat" });
+  assert.deepEqual(barState(open), { drawer: true, board: false, view: "chat" });
   assert.equal(drawerOpen(open), true);
 });
 
-test("the phone layout is one column: the bar, then a stack of the chat view and the agent list", () => {
+test("the phone layout is one column: the bar, then a stack of the chat view, the agent list and the board", () => {
   assert.equal(mobile.type, "column");
   assert.deepEqual(mobile.children.map((c) => c.id), ["mobile-bar", "mobile-body"]);
   assert.ok(mobile.children[0].size.px >= TAP);
   const body = find(mobile, "mobile-body");
   assert.equal(body.type, "stack");
-  assert.deepEqual(body.children.map((c) => c.id), ["chat-view", "drawer"]);
+  assert.deepEqual(body.children.map((c) => c.id), ["chat-view", "drawer", "board"]);
+  assert.deepEqual(find(mobile, "board").content, { mod: "orchestrator-board", props: { sheet: true } });
   assert.equal(find(mobile, "drawer").content.mod, "machine-sidebar");
   assert.deepEqual(find(mobile, "chat-view"), find(desktop, "chat-view"));
   assert.equal(find(mobile, "sidebar"), null, "no sidebar node: machine-sidebar would draw its narrow rail");

@@ -77,6 +77,16 @@
           "content": {
             "mod": "machine-sidebar"
           }
+        },
+        {
+          "id": "board",
+          "type": "block",
+          "content": {
+            "mod": "orchestrator-board",
+            "props": {
+              "sheet": true
+            }
+          }
         }
       ]
     }

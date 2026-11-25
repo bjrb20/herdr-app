@@ -1,0 +1,103 @@
+/**
+ * The orchestrator's board (~/repos/orchestrator-vault/board.md): a "_Last sweep: YYYY-MM-DD HH:MM_" line and one table,
+ * agent | engine | project | space | repo | branch | provider | status | PR | next. Read-only here.
+ * This file has no herdr import, so node tests can load it.
+ */
+
+export const STALE_MS = 30 * 60 * 1000;
+const COLUMNS = ["agent", "engine", "project", "space", "repo", "branch", "provider", "status", "pr", "next"];
+
+/** The cells of a table line, or null when the line is not one. */
+function cells(line) {
+  const s = line.trim();
+  if (!s.startsWith("|") || !s.endsWith("|") || s.length < 2) return null;
+  return s.slice(1, -1).split("|").map((c) => c.trim());
+}
+
+/** The sweep time from "_Last sweep: 2026-11-25 11:50_" (local time), or null. */
+export function sweepTime(text) {
+  const m = /_Last sweep:\s*(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/.exec(text);
+  return m ? new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]) : null;
+}
+
+/** A PR cell as {text, url}: a markdown link, a URL (a GitHub pull request shows as #N), or plain text; null for "-". */
+export function prOf(cell) {
+  const s = (cell ?? "").trim();
+  if (!s || s === "-" || s === "—") return null;
+  const md = /^\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)$/.exec(s);
+  if (md) return { text: md[1], url: md[2] };
+  if (/^https?:\/\/\S+$/.test(s)) {
+    const pull = /\/pull\/(\d+)/.exec(s);
+    return { text: pull ? `#${pull[1]}` : s.replace(/^https?:\/\//, ""), url: s };
+  }
+  return { text: s, url: null };
+}
+
+/**
+ * The board from its text: {sweep: Date | null, rows: [{agent, status, next, pr, project, space}]}. Rows are the table
+ * lines with the header's 10 cells, after the header, also past a note line between them. The header and its
+ * separator are not rows.
+ */
+export function parseBoard(text) {
+  const lines = String(text ?? "").split(/\r?\n/);
+  const rows = [];
+  let header = false;
+  for (const line of lines) {
+    const c = cells(line);
+    if (!c) continue;
+    if (!header) {
+      if (c[0]?.toLowerCase() === "agent" && c.length === COLUMNS.length) header = true;
+      continue;
+    }
+    if (c.length !== COLUMNS.length || c.every((x) => /^:?-{3,}:?$/.test(x))) continue;
+    const r = Object.fromEntries(COLUMNS.map((k, i) => [k, c[i]]));
+    if (!r.agent) continue;
+    rows.push({ agent: r.agent, status: r.status, next: r.next === "-" ? "" : r.next, pr: prOf(r.pr), project: r.project, space: r.space });
+  }
+  return { sweep: sweepTime(text), rows };
+}
+
+/** How old the sweep is, in words: "just now", "12 min ago", "3 h ago", "2 d ago"; "never" without one. */
+export function ageText(sweep, now = Date.now()) {
+  if (!sweep) return "never";
+  const min = Math.max(0, Math.floor((now - sweep.getTime()) / 60000));
+  if (min < 1) return "just now";
+  if (min < 60) return `${min} min ago`;
+  if (min < 48 * 60) return `${Math.floor(min / 60)} h ago`;
+  return `${Math.floor(min / 1440)} d ago`;
+}
+
+/** Whether the sweep is over STALE_MS old (or missing). */
+export function isStale(sweep, now = Date.now()) {
+  return !sweep || now - sweep.getTime() > STALE_MS;
+}
+
+/** A status word for the dot: working, blocked, done, idle, or hold. */
+export function statusKind(status) {
+  const s = (status ?? "").toLowerCase();
+  if (/^(blocked|needs|waiting on|ask)/.test(s)) return "blocked";
+  if (/^(on hold|hold|parked|paused)/.test(s)) return "hold";
+  if (/^(done|merged|shipped|closed|resolved)/.test(s)) return "done";
+  if (/^(working|running|in progress|started)/.test(s)) return "working";
+  return "idle";
+}
+
+/** The live terminal with this name, this computer's first, or null. */
+export function terminalNamed(terms, name) {
+  const live = terms.filter((t) => t.name === name && t.state !== "finished");
+  return live.find((t) => !t.address.includes("/")) ?? live[0] ?? null;
+}
+
+/**
+ * What a click on a row does for a terminal: focus its pane, focus the chat pane that shows it (agent-chat's
+ * herdr-chat.panes), or peek at it when it has no pane. Returns [command, args], or null without a terminal.
+ */
+export function focusCommand(term, panes, chatPanes) {
+  if (!term) return null;
+  const own = panes.find((p) => p.terminal === term.address);
+  if (own) return ["pane.focus", { pane: own.pane }];
+  const map = chatPanes && typeof chatPanes === "object" ? chatPanes : {};
+  const chat = panes.find((p) => p.mod === "agent-chat" && map[p.pane]?.terminal === term.address);
+  if (chat) return ["pane.focus", { pane: chat.pane }];
+  return ["terminal.peek", { terminal: term.address }];
+}

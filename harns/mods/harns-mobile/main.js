@@ -54,7 +54,7 @@ export default class MobileBar extends View {
     const address = chatAgent ?? focused()?.agent;
     const agent = agents().find((a) => a.address === address);
     const controls = barControls({ ...state, canChat: Boolean(agent) && shared("herdr-chat.chat") !== false });
-    const title = state.drawer ? "Agents" : agent ? nameOf(agent.address) : nameOf(focused()?.terminal);
+    const title = state.board ? "Orchestrator board" : state.drawer ? "Agents" : agent ? nameOf(agent.address) : nameOf(focused()?.terminal);
     const button = (c, round) => h_flex().id(`mobile-${c.id}`).w(c.w).h(c.h).flex_none().gap(6).items_center().justify_center()
       .rounded(round).text_size(14)
       .when(c.on && c.id !== "menu", (el) => el.bg(t.selected).text_color(t.accent))
@@ -62,14 +62,16 @@ export default class MobileBar extends View {
       .when(Boolean(c.command), (el) => el.cursor_pointer().on_click((_e, cx) => { cx.stop_propagation(); run(...c.command); cx.notify(); }))
       .tooltip(c.label)
       .child(svg(`mods/harns-mobile/icons/${c.icon}.svg`).size(18).flex_none())
-      .when(c.id !== "menu", (el) => el.child(c.label));
-    const [menu, ...parts] = controls;
+      .when(c.id !== "menu" && c.id !== "board", (el) => el.child(c.label));
+    const [menu, ...rest] = controls;
+    const parts = rest.filter((c) => c.id !== "board"), board = rest.find((c) => c.id === "board");
     return h_flex().id("mobile-bar-root").size_full().px(6).gap(6).items_center().bg(t.chrome ?? t.surface)
       .border_b(1).border_color(t.border)
       .on_size_change((size, cx) => this.watchWidth(size.width, cx))
       .child(button(menu, 10))
       .child(div().flex_1().min_w(0).truncate().text_size(15).font_semibold().text_color(t.foreground).child(title))
       .when(parts.length > 0, (el) => el.child(h_flex().flex_none().h(TAP).rounded(12).border_1().border_color(t.border)
-        .overflow_hidden().children(parts.map((c) => button(c, 0)))));
+        .overflow_hidden().children(parts.map((c) => button(c, 0)))))
+      .when(Boolean(board), (el) => el.child(button(board, 10)));
   }
 }

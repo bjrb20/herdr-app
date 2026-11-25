@@ -4,5 +4,6 @@
   "ctrl-alt-cmd-p": "machine-sidebar.prev-machine",
   "alt-up": "machine-sidebar.prev-item",
   "alt-down": "machine-sidebar.next-item",
-  "ctrl-alt-cmd-t": "layout.toggle:tabs"
+  "ctrl-alt-cmd-t": "layout.toggle:tabs",
+  "ctrl-alt-cmd-g": "layout.toggle:board"
 }

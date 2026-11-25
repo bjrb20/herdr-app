@@ -105,7 +105,8 @@
     "ctrl-shift-p": "app.palette",
     "ctrl-shift-b": "layout.toggle:sidebar",
     "ctrl-alt-cmd-o": "mod.open:links",
-    "ctrl-alt-cmd-e": "agent-chat.toggle"
+    "ctrl-alt-cmd-e": "agent-chat.toggle",
+    "ctrl-alt-cmd-g": "layout.toggle:board"
   },
   "terminal": {
     "cmd-f": "terminal.search",
@@ -139,5 +140,14 @@
     "alt-up": "machine-sidebar.prev-item",
     "alt-down": "machine-sidebar.next-item",
     "ctrl-alt-cmd-t": "layout.toggle:tabs"
+  },
+  "layout:harns-mobile": {
+    "ctrl-alt-cmd-g": {
+      "command": "layout.select",
+      "args": {
+        "stack": "mobile-body",
+        "child": "board"
+      }
+    }
   }
 }

@@ -187,6 +187,24 @@
               "min": 280,
               "max": 900,
               "hidden": true
+            },
+            {
+              "id": "board",
+              "type": "block",
+              "size": {
+                "px": 340
+              },
+              "min": 260,
+              "max": 640,
+              "hidden": true,
+              "radius": 10,
+              "border": {
+                "width": 1,
+                "color": "border"
+              },
+              "content": {
+                "mod": "orchestrator-board"
+              }
             }
           ],
           "padding": 8,

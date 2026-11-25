@@ -17,8 +17,10 @@ export function find(node, id) {
  * (the whole-window chat) counts too.
  */
 export function barState(root, chatAgent = null) {
+  const body = find(root, "mobile-body")?.active;
   return {
-    drawer: find(root, "mobile-body")?.active === "drawer",
+    drawer: body === "drawer",
+    board: body === "board",
     view: chatAgent || find(root, "chat-view")?.active === "chat-panel" ? "chat" : "terminal",
   };
 }
@@ -32,15 +34,22 @@ export function chatAgentOf(map, pane) {
  * The top bar's controls, left to right, each at least TAP px both ways. `command` is the [name, args] a tap runs, or
  * null when the tap has nothing to do. `canChat`: the focused terminal is an agent the chat can show.
  */
-export function barControls({ drawer, view, canChat }) {
+export function barControls({ drawer, board = false, view, canChat }) {
+  const back = ["layout.select", { stack: "mobile-body", child: "chat-view" }];
+  // A sheet (the agent list or the orchestrator's board) shows alone, with one button that closes it.
+  if (board) return [{ id: "menu", icon: "x", label: "Close the board", w: TAP, h: TAP, on: true, command: back }];
   const menu = {
     id: "menu", icon: drawer ? "x" : "sidebar", label: drawer ? "Close the agent list" : "Open the agent list",
-    w: TAP, h: TAP, on: drawer, command: ["layout.select", { stack: "mobile-body", child: drawer ? "chat-view" : "drawer" }],
+    w: TAP, h: TAP, on: drawer, command: drawer ? back : ["layout.select", { stack: "mobile-body", child: "drawer" }],
   };
   if (drawer) return [menu];
   const part = (id, label, icon, enabled) => {
     const on = view === id;
     return { id, label, icon, w: 84, h: TAP, on, enabled, command: on || !enabled ? null : ["agent-chat.toggle", {}] };
   };
-  return [menu, part("chat", "Chat", "message", canChat), part("terminal", "Terminal", "terminal", true)];
+  const boardButton = {
+    id: "board", icon: "board", label: "Open the orchestrator's board", w: TAP, h: TAP, on: false,
+    command: ["layout.select", { stack: "mobile-body", child: "board" }],
+  };
+  return [menu, part("chat", "Chat", "message", canChat), part("terminal", "Terminal", "terminal", true), boardButton];
 }

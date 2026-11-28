@@ -1,6 +1,6 @@
 import { View, div, image, svg } from "gpui-kit";
 import { v_flex, h_flex, Popup, ScrollHandle } from "gpui-base";
-import { machines, agents as herdrAgents, terminals, panes, focused, spaces, run, theme, shared, setShared, setAgentOrder, nextCommand, openOverlay, closeOverlay, props, layout, hc, notify, home, watchFolder, exec } from "herdr";
+import { machines, agents as herdrAgents, terminals as herdrTerminals, panes as herdrPanes, focused, spaces as herdrSpaces, run, theme, shared, setShared, setAgentOrder, nextCommand, openOverlay, closeOverlay, props, layout, hc, notify, home, watchFolder, exec } from "herdr";
 
 import { machineMetrics } from "./machine-metrics.js";
 import { refreshContext } from "./context.js";
@@ -26,11 +26,24 @@ function calm(a, terms) {
   const m = STILL_RUNNING.exec(String((({ report, status } = terms.find((x) => x.address === a.address) ?? {}) => report?.msg ?? status?.msg ?? "")()).trim());
   return m ? { ...a, status: "idle", background: Number(m[1]) } : a;
 }
+/**
+ * fork: one redraw's reads. A redraw asks for these lists again for each agent and machine, and building them afresh
+ * each time made it slow enough to be interrupted on busy setups. Outside a redraw every call reads herdr again.
+ */
+let frame = null;
+function once(key, read) {
+  if (!frame) return read();
+  if (!frame.has(key)) frame.set(key, read());
+  return frame.get(key);
+}
+const terminals = () => once("terminals", herdrTerminals);
+const panes = () => once("panes", herdrPanes);
+const spaces = () => once("spaces", herdrSpaces);
 /** herdr's agents, with calm() applied. */
-function agents() {
+const agents = () => once("agents", () => {
   const terms = terminals();
   return withParked(herdrAgents().map((a) => calm(a, terms)), shared("herdr-chat.panes"), terms, panes(), spaces());
-}
+});
 
 
 
@@ -932,6 +945,11 @@ export default class Agents extends View {
   }
 
   render(cx) {
+    frame = new Map();
+    try { return this.draw(cx); } finally { frame = null; }
+  }
+
+  draw(cx) {
     const t = theme();
     if (props()?.loginBar) return this.loginBar(t);
     if (this.menu) return this.menu.render();
@@ -1022,7 +1040,7 @@ export default class Agents extends View {
       const full = isPinned;
       const name = label(a) || a.space_name || "";
       const tab = tabs.find(x => x.id === a.tab);
-      const folder = folderName(agentFolder(a, tab ? lead(tab) : null));
+      const folder = folderName(agentFolder(a, tab ? lead(tab) : null, all));
       const branch = paneBranch(a);
       const where = [[folder !== name ? folder : "", "folder"], [branch, "branch"], [full && a.space_name !== name ? a.space_name : "", "layers"]].filter(([text]) => text);
       const context = (shared("agents.context") ?? {})[a.address];
@@ -1077,7 +1095,9 @@ export default class Agents extends View {
         .on_click(() => {
           if (this.dragged) { this.dragged = false; return; }
           if (!this.tapped()) return;
-          run("pane.focus", { pane: a.pane });
+          // fork: another computer shows this agent as a chat, so it has no pane here.
+          if (a.elsewhere) this.peek(a.address);
+          else run("pane.focus", { pane: a.pane });
           this.closeDrawer();
         })
         .when(dropHere, el => el.child(div().absolute().left(6).right(6).h(2).rounded_full().bg(t.accent).when(this.drop.after, d => d.bottom(-1)).when(!this.drop.after, d => d.top(-1))));
@@ -1267,6 +1287,7 @@ export default class Agents extends View {
       return h_flex().id(`space-${s.id}`).h(tap(this.touch, 26)).mt(6).px(8).gap(8).flex_none().items_center().rounded(6)
         .when(real, (el) => el.cursor_pointer().hover((h) => h.bg(t.hover)).on_click(() => {
           if (!this.tapped()) return;
+          if (a?.elsewhere) { this.peek(a.address); if (this.touch) this.closeDrawer(); return; }
           run("space.select", { id: s.id });
           if (this.touch && a?.pane) { run("pane.focus", { pane: a.pane }); this.closeDrawer(); }
         }))

@@ -1,5 +1,6 @@
-import { panes, focused, terminals, run, shared, setShared, notify } from "herdr";
-import { CHAT_PANES, chatPanes, newChatPane, pruned } from "./panes.js";
+import { panes, focused, terminals, run, shared, setShared, notify, hc } from "herdr";
+import { CHAT_PANES, chatPanes, newChatPane, pruned, ownTabId, missingTabLabels } from "./panes.js";
+import { TAB_LABEL } from "./parked.js";
 
 const WAIT_STEP = 50, WAIT_MS = 3000;
 
@@ -12,12 +13,29 @@ function write(map) {
   setShared(CHAT_PANES, map);
 }
 
+/** Tells every computer which tab shows this agent as a chat (parked.js reads it); an empty tab takes that back. */
+function labelTab(terminal, tab) {
+  hc(["label", terminal, `${TAB_LABEL}=${tab ? ownTabId(tab) : ""}`]).catch(() => {});
+}
+
+const RELABEL_MS = 30000, labelledAt = new Map();
+
+/** Writes the chat labels that are missing, each at most once in RELABEL_MS. */
+function syncTabLabels(map) {
+  for (const [terminal, tab] of missingTabLabels(map, terminals(), TAB_LABEL)) {
+    if (Date.now() - (labelledAt.get(terminal) ?? 0) < RELABEL_MS) continue;
+    labelledAt.set(terminal, Date.now());
+    labelTab(terminal, tab);
+  }
+}
+
 /** Drops the entries of chat panes that are gone (pane.close on a chat pane, a closed tab). */
 export function pruneChatPanes() {
   const map = chatMap(), list = panes();
   if (!list.length) return;
   const next = pruned(map, list);
   if (Object.keys(next).length !== Object.keys(map).length) write(next);
+  syncTabLabels(next);
 }
 
 async function waitFor(cx, find) {
@@ -41,7 +59,7 @@ export async function openChatPane(step, cx, beside = false) {
   if (!pane) return "The chat pane did not open.";
   write({ ...chatMap(), [pane]: { terminal: step.terminal, id, tab: step.tab, name: step.name } });
   // Herdr gives a removed pane's room to the pane before it: the chat goes first, so it gets the whole place.
-  if (!beside) { run("pane.swap", { pane, target: step.pane }); run("terminal.park", { terminal: step.terminal }); }
+  if (!beside) { run("pane.swap", { pane, target: step.pane }); run("terminal.park", { terminal: step.terminal }); labelTab(step.terminal, step.tab); }
   run("pane.focus", { pane });
   return "";
 }
@@ -69,6 +87,7 @@ export async function closeChatPane(step, cx) {
   run("pane.focus", { pane: back.pane });
   if (entry?.name) run("pane.rename", { pane: back.pane, name: entry.name });
   forget();
+  labelTab(step.terminal, "");
   return "";
 }
 

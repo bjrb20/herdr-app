@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { chatPanes, viewOf, toggleStep, newChatPane, chatPaneOf, pruned, agentOfPane } from "../agent-chat/panes.js";
+import { chatPanes, viewOf, toggleStep, newChatPane, chatPaneOf, pruned, agentOfPane, missingTabLabels } from "../agent-chat/panes.js";
 import { barState, barControls, chatAgentOf } from "../harns/mods/harns-mobile/bar.js";
 import { withParked } from "../harns/mods/machine-sidebar/parked.js";
 
@@ -107,6 +107,39 @@ test("an agent shown as a chat is listed again, in its chat pane's tab", () => {
   // A finished agent and an empty registry add nothing.
   assert.equal(withParked(list, map, [{ address: "t2", state: "finished" }], live, spaces).length, 1);
   assert.equal(withParked(list, undefined, terms, live, spaces), list);
+});
+
+test("an agent another computer shows as a chat is listed from its label, with no pane", () => {
+  const spaces = [{ id: "remote/sp1", name: "orchestrator", tabs: [{ id: "remote/tb1", name: "orchestrator" }] }];
+  const parked = (extra = {}) => ({ address: "remote/t3", state: "live", status: "error", agent: "claude-code", labels: { "herdr-chat.tab": "tb1" }, ...extra });
+  // No registry here at all: the label is enough.
+  const [a] = withParked([], undefined, [parked()], [], spaces);
+  assert.deepEqual([a.address, a.space, a.tab, a.pane, a.elsewhere, a.status], ["remote/t3", "remote/sp1", "remote/tb1", null, true, "error"]);
+  // This computer's own agent uses bare ids.
+  const local = [{ id: "sp2", name: "x", tabs: [{ id: "tb2" }] }];
+  assert.equal(withParked([], {}, [parked({ address: "t3", labels: { "herdr-chat.tab": "tb2" } })], [], local)[0].tab, "tb2");
+  // Back in a terminal pane, finished, an unknown tab, or listed already: nothing is added.
+  for (const t of [parked({ labels: { "herdr-chat.tab": "tb1", "herdr.tab": "tb1" } }), parked({ state: "finished" }), parked({ labels: { "herdr-chat.tab": "tb9" } }), parked({ labels: {} })])
+    assert.deepEqual(withParked([], {}, [t], [], spaces), []);
+  assert.equal(withParked([{ address: "remote/t3", pane: "p1" }], {}, [parked()], [], spaces).length, 1);
+  // This computer's own chat pane wins over the label.
+  const own = withParked([], { pM: { terminal: "remote/t3", tab: "remote/tb1" } }, [parked()], [chatPane("pM", { tab: "remote/tb1" })], spaces);
+  assert.equal(own.length, 1);
+  assert.equal(own[0].pane, "pM");
+});
+
+test("a chat pane's agent gets the tab label until it has it", () => {
+  const map = { pM: { terminal: "remote/t3", tab: "remote/tb1" } };
+  const t = (labels, state = "live") => [{ address: "remote/t3", state, labels }];
+  assert.deepEqual(missingTabLabels(map, t({}), "herdr-chat.tab"), [["remote/t3", "tb1"]]);
+  assert.deepEqual(missingTabLabels(map, t({ "herdr-chat.tab": "tb1" }), "herdr-chat.tab"), []);
+  // In a terminal pane (a chat opened beside it), finished, or not heard from: no label.
+  assert.deepEqual(missingTabLabels(map, t({ "herdr.tab": "tb1" }), "herdr-chat.tab"), []);
+  assert.deepEqual(missingTabLabels(map, t({}, "finished"), "herdr-chat.tab"), []);
+  assert.deepEqual(missingTabLabels(map, [], "herdr-chat.tab"), []);
+  // Two chat panes of one agent don't take turns rewriting it.
+  const two = { ...map, pN: { terminal: "remote/t3", tab: "remote/tb2" } };
+  assert.deepEqual(missingTabLabels(two, t({ "herdr-chat.tab": "tb2" }), "herdr-chat.tab"), []);
 });
 
 test("agent-chat and machine-sidebar carry the same parked.js", () => {

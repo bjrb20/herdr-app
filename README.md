@@ -62,6 +62,7 @@ Super+E (`agent-chat.toggle`) and the header switch act on the focused pane only
 - A chat pane has no close button: closing it would leave its agent with no pane. If a chat pane closes some other way, open the agent from the agent list.
 - While an agent shows as a chat, core keep is off for it. If herdr-core stops, the agent ends and is not replaced by a shell.
 - A chat pane closes 3 seconds after its agent on this computer ends.
+- `herdr-chat.panes` stays on the computer that made the chat pane. So Chat also labels the agent `herdr-chat.tab=<tab id>`, and Terminal removes the label. Other computers read it and keep the agent in their sidebar, in that tab. A click there peeks at it and leaves the layout alone. Both computers need this version.
 
 ## Orchestrator board panel
 

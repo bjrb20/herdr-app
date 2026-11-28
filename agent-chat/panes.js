@@ -61,6 +61,28 @@ export function chatPaneOf(map, panes, terminal) {
   return (mine.find(x => x.focused) ?? mine[0])?.pane ?? null;
 }
 
+/** A tab's id as its own computer writes it: another computer's ids start with its name and "/". */
+export function ownTabId(tab) {
+  return tab.slice(tab.lastIndexOf("/") + 1);
+}
+
+/**
+ * The chat labels still to write, as [terminal, tab]: for each agent this registry shows as a chat that is in no
+ * terminal pane (no herdr.tab label) and isn't labelled with that tab yet. This covers chat panes opened before the
+ * label existed, and a label that didn't reach its computer.
+ */
+export function missingTabLabels(map, terms, label) {
+  const out = new Map();
+  for (const e of Object.values(map)) {
+    const t = e.tab && terms.find(x => x.address === e.terminal);
+    if (!t || t.state === "finished" || t.labels?.["herdr.tab"] || out.has(e.terminal)) continue;
+    // Two chat panes of one agent: either tab will do, so a label naming one of them stays.
+    const tabs = Object.values(map).filter(x => x.terminal === e.terminal && x.tab).map(x => ownTabId(x.tab));
+    if (!tabs.includes(t.labels?.[label])) out.set(e.terminal, ownTabId(e.tab));
+  }
+  return [...out];
+}
+
 /**
  * The registry without the entries of chat panes that are gone. Only a tab Herdr still shows panes of can lose
  * entries: while panes() is loading (a restart, a remote machine) every entry stays.

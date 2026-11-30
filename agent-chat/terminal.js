@@ -1,5 +1,6 @@
-import { hc, exec, appHome, focused, props, shared, panes, spaces, agents as herdrAgents, terminals } from "herdr";
+import { hc, exec, appHome, focused, props, shared, panes, spaces, machines, agents as herdrAgents, terminals } from "herdr";
 import { withParked } from "./parked.js";
+import { pinAddress } from "./panes.js";
 /**
  * fork: Claude Code reports "working" with the message "1 shell still running" when a turn ends while background tasks
  * still run. That agent is idle: shown so, with how many tasks run in `background` (the accent ring).
@@ -20,10 +21,15 @@ function agents() {
 import { onWindows, modFile, base64Utf8 } from "./platform.js";
 import { harnessFor } from "./harnesses/index.js";
 
+/** fork: the agent a chat pane shows, as this computer names it (panes.js pinAddress); null outside a chat pane. */
+export function pinned() {
+  return pinAddress(props(), spaces(), terminals(), machines().map(m => m.name).filter(Boolean));
+}
+
 /** The agent the chat shows: the focused tab's agent, the focused one when there are several. */
 export function target() {
   // fork: a chat pane (panes.js) shows its own agent, whichever pane has the keyboard.
-  const pin = props()?.chat;
+  const pin = pinned();
   if (pin) {
     const a = agents().find(x => x.address === pin && harnessFor(x.app));
     return a ? agentTarget(a, terminals()) : null;

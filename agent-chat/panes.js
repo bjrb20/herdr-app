@@ -1,6 +1,6 @@
 /**
  * Chat | Terminal per pane. Herdr gives each pane one body for its whole life: a terminal or a mod. So a pane shows an
- * agent's chat as a chat pane: an agent-chat mod pane (props {chat: <terminal>, id}) in the place where the agent's
+ * agent's chat as a chat pane: an agent-chat mod pane (props {chat, tab, id}: see chatProps) in the place where the agent's
  * terminal pane was. The terminal keeps running without a pane (terminal.park) and gets one back on the toggle
  * (terminal.keep). Herdr saves mod panes with their tab, so a pane's view stays across focus changes, layout
  * switches and restarts. The shared key CHAT_PANES maps each chat pane to its agent.
@@ -61,9 +61,35 @@ export function chatPaneOf(map, panes, terminal) {
   return (mine.find(x => x.focused) ?? mine[0])?.pane ?? null;
 }
 
-/** A tab's id as its own computer writes it: another computer's ids start with its name and "/". */
+/** A tab id or terminal address as its own computer writes it: another computer's start with its name and "/". */
 export function ownTabId(tab) {
   return tab.slice(tab.lastIndexOf("/") + 1);
+}
+
+/**
+ * A chat pane's props. Herdr stores mod props as given, and every computer reads them: an address with this computer's
+ * machine prefix ("mac1/t8") means nothing on mac1 itself. So the props hold the agent and its tab as their own
+ * computer writes them, and pinAddress() adds the reader's prefix back.
+ */
+export function chatProps(terminal, tab, id) {
+  return { chat: ownTabId(terminal), tab: ownTabId(tab ?? ""), id };
+}
+
+/**
+ * The agent a chat pane shows, as this computer names it. With `tab` (chatProps): the tab's id here gives the machine
+ * prefix, as a chat pane is in its agent's tab. Older props hold the maker's address: it is right where it exists, and
+ * a prefix that names no remote machine here (`remotes`) is this computer's own name elsewhere. Null without a pin.
+ */
+export function pinAddress(p, spaces, terms, remotes) {
+  const chat = typeof p?.chat === "string" ? p.chat : "";
+  if (!chat) return null;
+  if (p.tab) {
+    for (const s of spaces ?? []) for (const tb of s.tabs ?? []) {
+      if (tb.id === p.tab || tb.id.endsWith(`/${p.tab}`)) return tb.id.slice(0, tb.id.length - p.tab.length) + ownTabId(chat);
+    }
+  }
+  if (!chat.includes("/") || terms.some(x => x.address === chat)) return chat;
+  return remotes.includes(chat.slice(0, chat.lastIndexOf("/"))) ? chat : ownTabId(chat);
 }
 
 /**

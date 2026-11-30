@@ -1,5 +1,5 @@
 import { panes, focused, terminals, run, shared, setShared, notify, hc } from "herdr";
-import { CHAT_PANES, chatPanes, newChatPane, pruned, ownTabId, missingTabLabels } from "./panes.js";
+import { CHAT_PANES, chatPanes, newChatPane, pruned, ownTabId, missingTabLabels, chatProps } from "./panes.js";
 import { TAB_LABEL } from "./parked.js";
 
 const WAIT_STEP = 50, WAIT_MS = 3000;
@@ -54,7 +54,7 @@ async function waitFor(cx, find) {
 export async function openChatPane(step, cx, beside = false) {
   const before = new Set(panes().map(x => x.pane));
   const id = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
-  run("pane.split", { pane: step.pane, direction: "right", mod: "agent-chat", props: { chat: step.terminal, id } });
+  run("pane.split", { pane: step.pane, direction: "right", mod: "agent-chat", props: chatProps(step.terminal, step.tab, id) });
   const pane = await waitFor(cx, () => newChatPane(before, panes(), step.tab));
   if (!pane) return "The chat pane did not open.";
   write({ ...chatMap(), [pane]: { terminal: step.terminal, id, tab: step.tab, name: step.name } });

@@ -6,7 +6,7 @@ import { exists } from "fs/promises";
 import { switchTo, showView, shownView, adoptView, sessionOf, chatKey, chatOn, SUPPORTED } from "./common.js";
 import { toggleStep, chatEntry } from "./panes.js";
 import { chatMap, pruneChatPanes, openChatPane, closeChatPane, togglePane, requestToggle, notifyError, closeIfGone } from "./pane-chat.js";
-import { target, inputBox, interruptAgent, sendMessage, pressKeys, readScreen } from "./terminal.js";
+import { target, pinned, inputBox, interruptAgent, sendMessage, pressKeys, readScreen } from "./terminal.js";
 import { keyRows, splitCode, withCopyRows, stepRows, stepText, withoutRetracted } from "./model/transcript.js";
 import { runsWith, switchCommand, tokens } from "./model/runs-with.js";
 import { row, TOOL_BUTTON, TOOL_GAP, COPY_BUTTON, COPY_GAP, CHIP_GAP, chipWidth } from "./ui/rows.js";
@@ -136,8 +136,9 @@ export default class HerdrChat extends View {
     this.refresh(cx);
     // fork: a chat pane whose agent ended closes after 3 s without it.
     if (this.pin) cx.timer.every(1000, () => {
-      this.missing = terminals().some(x => x.address === this.pin) ? 0 : (this.missing ?? 0) + 1;
-      if (this.missing >= 3) closeIfGone(this.ownPane(), this.pin);
+      const pin = pinned();
+      this.missing = terminals().some(x => x.address === pin) ? 0 : (this.missing ?? 0) + 1;
+      if (this.missing >= 3) closeIfGone(this.ownPane(), pin);
     });
     cx.timer.every(1500, cx => inputHighlight(cx));
     cx.timer.every(100, cx => {

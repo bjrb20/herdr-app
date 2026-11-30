@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { chatPanes, viewOf, toggleStep, newChatPane, chatPaneOf, pruned, agentOfPane, missingTabLabels } from "../agent-chat/panes.js";
+import { chatPanes, viewOf, toggleStep, newChatPane, chatPaneOf, pruned, agentOfPane, missingTabLabels, chatProps, pinAddress } from "../agent-chat/panes.js";
 import { barState, barControls, chatAgentOf } from "../harns/mods/harns-mobile/bar.js";
 import { withParked } from "../harns/mods/machine-sidebar/parked.js";
 
@@ -162,9 +162,29 @@ test("the toggle code: one copy acts, keys stay", () => {
   assert.doesNotMatch(main, /applyView/, "the stack no longer flips by the agent's remembered view");
   const keys = JSON.parse(read("config/keys.json"));
   assert.ok(JSON.stringify(keys).includes("agent-chat.toggle"), "Super+E still runs agent-chat.toggle");
-  assert.match(read("agent-chat/terminal.js"), /const pin = props\(\)\?\.chat;/, "a chat pane shows its own agent");
+  assert.match(read("agent-chat/terminal.js"), /const pin = pinned\(\);/, "a chat pane shows its own agent");
+  assert.match(read("agent-chat/pane-chat.js"), /props: chatProps\(step\.terminal, step\.tab, id\)/, "the split writes props every computer can read");
   const effects = read("agent-chat/pane-chat.js");
   // Herdr gives a removed pane's room to the pane before it: each new pane goes first, so the place keeps its size.
   assert.match(effects, /run\("pane\.swap", \{ pane, target: step\.pane \}\); run\("terminal\.park"/);
   assert.match(effects, /run\("pane\.swap", \{ pane: back\.pane, target: step\.pane \}\);\n  run\("pane\.close"/);
+});
+
+test("a chat pane made on another computer shows its agent on the agent's own computer", () => {
+  // mac1's view: its own ids have no prefix. The laptop's view: mac1's ids start with "mac1/".
+  const here = [{ id: "sp1", machine: null, tabs: [{ id: "tbA" }] }];
+  const laptop = [{ id: "mac1/sp1", machine: "mac1", tabs: [{ id: "mac1/tbA" }] }, { id: "sp9", machine: null, tabs: [{ id: "tbL" }] }];
+  // The laptop opens the chat of mac1's t8: the props hold mac1's own names.
+  const p = chatProps("mac1/t8", "mac1/tbA", "x");
+  assert.deepEqual(p, { chat: "t8", tab: "tbA", id: "x" });
+  assert.equal(pinAddress(p, here, [{ address: "t8" }], ["linux1"]), "t8");
+  assert.equal(pinAddress(p, laptop, [{ address: "t8" }, { address: "mac1/t8" }], ["mac1"]), "mac1/t8", "not the laptop's own t8");
+  assert.deepEqual(chatProps("t42", "tb1", "y"), { chat: "t42", tab: "tb1", id: "y" });
+  // Older props: the maker's address only. On mac1, "mac1/t8" is t8 (mac1 is no remote machine there).
+  assert.equal(pinAddress({ chat: "mac1/t8" }, here, [{ address: "t8" }], ["linux1", "mac2"]), "t8");
+  assert.equal(pinAddress({ chat: "linux1/t2" }, here, [], ["linux1"]), "linux1/t2", "a remote machine's agent stays remote");
+  assert.equal(pinAddress({ chat: "t42" }, here, [], []), "t42");
+  assert.equal(pinAddress({}, here, [], []), null);
+  // The tab isn't loaded yet: the address alone decides.
+  assert.equal(pinAddress({ chat: "t8", tab: "tbZ" }, here, [], []), "t8");
 });

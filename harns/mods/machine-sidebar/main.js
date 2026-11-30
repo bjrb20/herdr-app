@@ -9,7 +9,6 @@ import { osOf } from "./os.js";
 import { look, changedHosts, machinesChanged } from "./turns.js";
 import { agentFolder } from "./sessions.js";
 import { NewMenu } from "./new-menu.js";
-import { withParked } from "./parked.js";
 import { find, narrow } from "./layout.js";
 import { TAP, isTouch, drawerOpen, tap, SWIPE, swipeTo } from "./touch.js";
 import { collectUsage, readMachineUsage, usageDays, usageDue, usagePlace } from "./token-usage.js";
@@ -42,9 +41,8 @@ const spaces = () => once("spaces", herdrSpaces);
 /** herdr's agents, with calm() applied. */
 const agents = () => once("agents", () => {
   const terms = terminals();
-  return withParked(herdrAgents().map((a) => calm(a, terms)), shared("herdr-chat.panes"), terms, panes(), spaces());
+  return herdrAgents().map((a) => calm(a, terms));
 });
-
 
 
 const localMachineLabel = () => shared("machine.local-label") ?? "This computer";
@@ -292,11 +290,7 @@ export default class Agents extends View {
     const here = shown.includes("/") ? shown.split("/")[0] : "";
     const at = listed.findIndex(m => m.machine === here);
     const next = at < 0 ? (dir > 0 ? 0 : listed.length - 1) : (at + dir + listed.length) % listed.length;
-    if (next === at) return;
-    // fork: an agent shown as a chat pane has no terminal pane for agent.focus.
-    const top = list.find((a) => a.address === listed[next].top);
-    if (top?.pane && !panes().some((p) => p.terminal === top.address)) run("pane.focus", { pane: top.pane });
-    else run("agent.focus", { terminal: listed[next].top });
+    if (next !== at) run("agent.focus", { terminal: listed[next].top });
   }
 
   /**
@@ -1095,9 +1089,7 @@ export default class Agents extends View {
         .on_click(() => {
           if (this.dragged) { this.dragged = false; return; }
           if (!this.tapped()) return;
-          // fork: another computer shows this agent as a chat, so it has no pane here.
-          if (a.elsewhere) this.peek(a.address);
-          else run("pane.focus", { pane: a.pane });
+          run("pane.focus", { pane: a.pane });
           this.closeDrawer();
         })
         .when(dropHere, el => el.child(div().absolute().left(6).right(6).h(2).rounded_full().bg(t.accent).when(this.drop.after, d => d.bottom(-1)).when(!this.drop.after, d => d.top(-1))));
@@ -1287,7 +1279,6 @@ export default class Agents extends View {
       return h_flex().id(`space-${s.id}`).h(tap(this.touch, 26)).mt(6).px(8).gap(8).flex_none().items_center().rounded(6)
         .when(real, (el) => el.cursor_pointer().hover((h) => h.bg(t.hover)).on_click(() => {
           if (!this.tapped()) return;
-          if (a?.elsewhere) { this.peek(a.address); if (this.touch) this.closeDrawer(); return; }
           run("space.select", { id: s.id });
           if (this.touch && a?.pane) { run("pane.focus", { pane: a.pane }); this.closeDrawer(); }
         }))

@@ -65,11 +65,10 @@ test("a row click focuses the agent's terminal by its name", () => {
   assert.equal(terminalNamed(terms, "api-retry").address, "t5", "this computer's first");
   assert.equal(terminalNamed(terms, "old"), null);
   assert.equal(terminalNamed(terms, "nobody"), null);
-  const panes = [{ pane: "p1", terminal: "t5" }, { pane: "pc", terminal: null, mod: "agent-chat" }];
-  assert.deepEqual(focusCommand({ address: "t5" }, panes, {}), ["pane.focus", { pane: "p1" }]);
-  assert.deepEqual(focusCommand({ address: "t9" }, panes, { pc: { terminal: "t9" } }), ["pane.focus", { pane: "pc" }], "an agent shown as a chat pane");
-  assert.deepEqual(focusCommand({ address: "t8" }, panes, {}), ["terminal.peek", { terminal: "t8" }]);
-  assert.equal(focusCommand(null, panes, {}), null);
+  const panes = [{ pane: "p1", terminal: "t5" }, { pane: "pc", terminal: null, mod: "markdown-files" }];
+  assert.deepEqual(focusCommand({ address: "t5" }, panes), ["pane.focus", { pane: "p1" }]);
+  assert.deepEqual(focusCommand({ address: "t8" }, panes), ["terminal.peek", { terminal: "t8" }]);
+  assert.equal(focusCommand(null, panes), null);
 });
 
 test("a key shows and hides the panel; hidden, the desktop layouts look as before", () => {

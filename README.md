@@ -49,28 +49,13 @@ Limits:
 - The window cannot get narrower than about 470 px on macOS.
 - The chat and the terminal scroll with the wheel only. A finger drag there selects text.
 
-## Chat | Terminal per pane
-
-Super+E (`agent-chat.toggle`) and the header switch act on the focused pane only. The other panes keep their view.
-
-- Herdr gives a pane one body for its whole life: a terminal or a mod. So Chat puts a chat pane (an `agent-chat` mod pane) in the place of the agent's terminal pane.
-- The agent keeps running without a pane (`terminal.park`). Terminal gives it its pane back (`terminal.keep`) and closes the chat pane.
-- Herdr saves mod panes with their tab. A pane keeps its view across focus changes, layout switches and restarts.
-- The shared key `herdr-chat.panes` maps each chat pane to its agent. The sidebar and the phone bar read it.
-- `agent-chat.chat-beside` opens a chat pane to the right of the focused agent's terminal pane, and the terminal pane stays. Bind it in `keys.json` to use it.
-- A terminal can have only one pane. So one agent can show as a terminal in one pane and as a chat in another pane only through `agent-chat.chat-beside`.
-- A chat pane has no close button: closing it would leave its agent with no pane. If a chat pane closes some other way, open the agent from the agent list.
-- While an agent shows as a chat, core keep is off for it. If herdr-core stops, the agent ends and is not replaced by a shell.
-- A chat pane closes 3 seconds after its agent on this computer ends.
-- `herdr-chat.panes` stays on the computer that made the chat pane. So Chat also labels the agent `herdr-chat.tab=<tab id>`, and Terminal removes the label. Other computers read it and keep the agent in their sidebar, in that tab. A click there peeks at it and leaves the layout alone. Both computers need this version.
-
 ## Orchestrator board panel
 
 A side panel shows the orchestrator's board, `~/repos/orchestrator-vault/board.md`. Physical Cmd+G (`ctrl-alt-cmd-g`) shows or hides it. The command is `layout.toggle` with the id `board`.
 
 - Each agent has one row: its status, what comes next, and its PR as a link.
 - The top line shows the age of the last sweep. After 30 minutes it also shows "Stale".
-- A click on a row shows the terminal with the agent's name: its pane, its chat pane, or a peek when it has no pane.
+- A click on a row shows the terminal with the agent's name: its pane, or a peek when it has no pane.
 - A click on a PR opens it in the browser.
 - The panel reads the file again every 5 seconds and draws only when the text changed. It never writes the file and reads nothing else in the vault.
 - The shared key `harness.board-path` sets another file. Mods can read files only under the home folder.
@@ -88,7 +73,7 @@ The live files that are not part of the upstream harns listing: `keys.json`, `se
 - `input-box.py` refuses every command except `step`, which only observes the prompt.
 - The question card does not resize the agent's terminal to read a cut preview, and does not type into a prompt's text field.
 - The model and effort controls are labels only. The chat never types `/model` or `/effort`.
-- New agents open on Terminal.
+- New sessions open on Terminal unless the shared key `herdr-chat.default-view` is `"chat"`.
 - The `agent-chat.toggle` command (for `keys.json`) switches between Chat and Terminal.
 
 ## harns layout

@@ -1,6 +1,6 @@
 import { div, svg, image } from "gpui-kit";
 import { v_flex, h_flex, Textarea, TextareaState } from "gpui-base";
-import { shared, hc, exec, layout, focused } from "herdr";
+import { shared, hc, exec, layout } from "herdr";
 import { isTouch, tap } from "../touch.js";
 import { ICONS, sessionOf, chatKey } from "../common.js";
 import { onWindows, modFile, removeFiles, pruneOld } from "../platform.js";
@@ -48,8 +48,7 @@ export class Composer {
     this.menu = new SkillMenu(this);
     this.attachments = []; this.drafts = new Map();
     this.mirror = null; this.mirrorChain = Promise.resolve();
-    // fork: a chat pane starts as a switch from Terminal, so it takes the agent's draft.
-    this.lastMode = host.pin ? "terminal" : host.mode(); this.lastModeSession = "";
+    this.lastMode = shared("herdr-chat.mode"); this.lastModeSession = "";
     this.pruneCache();
     this.sent = new Set(); this.fetching = new Set();
     cx.spawn(async cx => { for (const n of await sentNames()) this.sent.add(n); this.sentReady = true; await this.pruneSent(); cx.notify(); });
@@ -68,15 +67,12 @@ export class Composer {
    * takes the keyboard, and takes it back for HOLD_KEYS ms if the pane focus behind the switch lands after it.
    */
   mirrorOnSwitch(cx) {
-    const mode = this.host.mode(), t = target();
+    const mode = shared("herdr-chat.mode"), t = target();
     const session = t ? sessionOf(t) : "";
     const was = this.lastMode, wasSession = this.lastModeSession;
     this.lastMode = mode; this.lastModeSession = session;
-    // fork: a chat pane takes the keyboard only while its pane has the focus.
-    const mine = !this.host.pin || focused()?.pane === this.host.ownPane(), gotFocus = mine && !this.wasMine;
-    this.wasMine = mine;
-    if (mode === "chat" && mine && (was !== "chat" || session !== wasSession || (this.host.pin && gotFocus))) { this.input.focus(); this.holdKeysUntil = Date.now() + HOLD_KEYS; }
-    else if (mode === "chat" && mine && !this.hasKeys && Date.now() < (this.holdKeysUntil ?? 0)) this.input.focus();
+    if (mode === "chat" && (was !== "chat" || session !== wasSession)) { this.input.focus(); this.holdKeysUntil = Date.now() + HOLD_KEYS; }
+    else if (mode === "chat" && !this.hasKeys && Date.now() < (this.holdKeysUntil ?? 0)) this.input.focus();
     if (mode === was || !t || session !== wasSession || !canMirror(t.harness) || this.host.sending || this.host.card.choices) return;
     if (was === "chat" && mode === "terminal") this.pushDraft(t, session, cx);
     else if (was === "terminal" && mode === "chat") this.pullDraft(t, session, cx);
@@ -110,7 +106,7 @@ export class Composer {
       const r = await inputBox("read", t);
       if (!r.ok) return;
       const box = r.box;
-      if (box == null || target()?.address !== t.address || this.host.mode() !== "chat") return;
+      if (box == null || target()?.address !== t.address || shared("herdr-chat.mode") !== "chat") return;
       const m = this.mirror?.session === session ? this.mirror : null;
       if (m && box === m.box) return;
       const { text, kept, foreign } = readBack(t.harness, box, m);

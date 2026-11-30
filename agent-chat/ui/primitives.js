@@ -16,7 +16,7 @@ export function programIcon(p, size, color) {
 }
 
 /** A pane's split right, split down, zoom and close buttons, for a header shown while it's hovered. */
-export function paneButtons(t, pane, zoomed, prefix, { close = true } = {}) {
+export function paneButtons(t, pane, zoomed, prefix) {
   const button = (id, glyph, command, args) => div().id(`${prefix}-${id}`).p(3).rounded(4).flex_none().cursor_pointer()
     .text_color(t.dim).hover(s => s.bg(t.hover).text_color(t.foreground))
     .on_click((_e, cx) => { cx.stop_propagation(); run(command, args); })
@@ -25,8 +25,7 @@ export function paneButtons(t, pane, zoomed, prefix, { close = true } = {}) {
     button("split-right", "split-right", "pane.split", { direction: "right", pane }),
     button("split-down", "split-down", "pane.split", { direction: "down", pane }),
     button("zoom", zoomed ? "unzoom" : "zoom", "pane.zoom", { pane }),
-    // fork: a chat pane has no close button: closing it would leave its agent with no pane.
-    ...(close ? [button("close", "close", "pane.close", { pane })] : []),
+    button("close", "close", "pane.close", { pane }),
   ];
 }
 

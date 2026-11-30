@@ -89,15 +89,11 @@ export function terminalNamed(terms, name) {
 }
 
 /**
- * What a click on a row does for a terminal: focus its pane, focus the chat pane that shows it (agent-chat's
- * herdr-chat.panes), or peek at it when it has no pane. Returns [command, args], or null without a terminal.
+ * What a click on a row does for a terminal: focus its pane, or peek at it when it has no pane. Returns
+ * [command, args], or null without a terminal.
  */
-export function focusCommand(term, panes, chatPanes) {
+export function focusCommand(term, panes) {
   if (!term) return null;
   const own = panes.find((p) => p.terminal === term.address);
-  if (own) return ["pane.focus", { pane: own.pane }];
-  const map = chatPanes && typeof chatPanes === "object" ? chatPanes : {};
-  const chat = panes.find((p) => p.mod === "agent-chat" && map[p.pane]?.terminal === term.address);
-  if (chat) return ["pane.focus", { pane: chat.pane }];
-  return ["terminal.peek", { terminal: term.address }];
+  return own ? ["pane.focus", { pane: own.pane }] : ["terminal.peek", { terminal: term.address }];
 }

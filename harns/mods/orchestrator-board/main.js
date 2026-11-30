@@ -68,7 +68,7 @@ export default class OrchestratorBoard extends View {
 
   row(t, r, i, sheet) {
     const term = terminalNamed(terminals(), r.agent);
-    const go = focusCommand(term, panes(), shared("herdr-chat.panes"));
+    const go = focusCommand(term, panes());
     const kind = statusKind(r.status);
     const dot = { working: t.working, blocked: t.blocked, done: t.done, hold: t.dim, idle: t.idle ?? t.dim }[kind] ?? t.dim;
     const pr = r.pr;

@@ -1,6 +1,6 @@
 import { div } from "gpui-kit";
 import { v_flex, h_flex, Textarea, TextareaState } from "gpui-base";
-import { chatKey } from "../common.js";
+import { switchTo, sessionOf, chatKey } from "../common.js";
 import { onWindows } from "../platform.js";
 import { target, readPrompt, pressKeys, sendMessage, inputBox } from "../terminal.js";
 import { parsePrompt, looksLikePrompt, keysFor, typedAnswer, sameOption, previewKey, fullPreview, guessStep, stepName } from "../model/prompts.js";
@@ -356,7 +356,7 @@ export class QuestionCard {
       .when(!this.cardFolded, el => el.child(div().flex_1()))
       .child(icon(this.cardFolded ? "chevron-right" : "chevron-down", 14, t.dim));
     if (this.cardFolded) return v_flex().flex_none().w_full().max_w(COLUMN).px(10).py(8).rounded(12).border_1().border_color(t.blocked).bg(t.surface).child(titleRow);
-    const key = (id, label, k) => keyButton(t, id, label, (_e, cx) => k === "terminal" ? this.host.showTerminal() : this.press(k, cx));
+    const key = (id, label, k) => keyButton(t, id, label, (_e, cx) => k === "terminal" ? switchTo("terminal", active ? sessionOf(active) : "") : this.press(k, cx));
     return v_flex().flex_none().w_full().max_w(COLUMN).p(10).gap(7).rounded(12).border_1().border_color(t.blocked).bg(t.surface)
       .child(titleRow)
       .when(Boolean(q), el => el
@@ -383,7 +383,7 @@ export class QuestionCard {
           .children(q.options.map((o, i) => o.next ? null : o.input && q.multi && o.input === "text" && onWindows() ? h_flex().id(`choice-${i}`).flex_none().w_full().px(10).py(5).gap(7).items_center().rounded(7)
           .border_1().border_color(t.border).bg(t.background).cursor_pointer()
           .hover(s => s.bg(t.hover))
-          .on_click(() => this.host.showTerminal())
+          .on_click(() => switchTo("terminal", sessionOf(active)))
           .child(checkbox(t, Boolean(o.checked)))
           .child(div().flex_1().min_w(0).text_size(12.5).text_color(t.muted).child(o.typed ? `${o.typed} (edit it in the terminal)` : "Type your own answer in the terminal"))
           : o.input ? v_flex().id(`choice-${i}`).flex_none().w_full().px(10).py(5).rounded(7)

@@ -29,6 +29,18 @@ export function chatOn() {
   return shared("herdr-chat.chat") !== false;
 }
 
+/**
+ * Which view a session opens on: the one it was left in (herdr-chat.views), else the default new sessions get
+ * (herdr-chat.default-view: "terminal", or "chat" unless set). Off for every tab when herdr-chat.chat is false.
+ */
+export function preferredView(key) {
+  if (!chatOn()) return "terminal";
+  const seen = views.get(key);
+  if (seen === "chat" || seen === "terminal") return seen;
+  // fork: Terminal unless herdr-chat.default-view is "chat".
+  return shared("herdr-chat.default-view") === "chat" ? "chat" : "terminal";
+}
+
 function remember(key, mode) {
   views.set(key, mode);
 }

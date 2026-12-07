@@ -51,14 +51,18 @@ Limits:
 
 ## Orchestrator board panel
 
-A side panel shows the orchestrator's board, `~/repos/orchestrator-vault/board.md`. Physical Cmd+G (`ctrl-alt-cmd-g`) shows or hides it. The command is `layout.toggle` with the id `board`.
+The `orchestrator-board` mod shows the orchestrator's board as a side panel. The default file is `~/repos/orchestrator-vault/board.md`, the default vault path of the orchestrator vault template. Physical Cmd+G (`ctrl-alt-cmd-g`) shows or hides it. The command is `layout.toggle` with the id `board`.
 
 - Each agent has one row: its status, what comes next, and its PR as a link.
 - The top line shows the age of the last sweep. After 30 minutes it also shows "Stale".
 - A click on a row shows the terminal with the agent's name: its pane, or a peek when it has no pane.
 - A click on a PR opens it in the browser.
 - The panel reads the file again every 5 seconds and draws only when the text changed. It never writes the file and reads nothing else in the vault.
-- The shared key `harness.board-path` sets another file. Mods can read files only under the home folder.
+- To use another file, put its path on the first line of `~/.config/herdr-app/board-path` (`$HERDR_APP_HOME/board-path`). A leading `~/` is the home folder. `install.sh` never writes this file, so each computer keeps its own path. Example:
+
+  ```sh
+  echo '~/repos/my-vault/board.md' > ~/.config/herdr-app/board-path
+  ```
 - The panel is a hidden `board` block at the end of the work row in `harns`, `main-wide` and `main-stacked`. While it is hidden, the layouts look as before.
 - In `harns-mobile`, the board button at the right of the top bar opens it as a full-width sheet. The X closes it.
 

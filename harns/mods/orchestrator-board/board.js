@@ -1,5 +1,5 @@
 /**
- * The orchestrator's board (~/repos/orchestrator-vault/board.md): a "_Last sweep: YYYY-MM-DD HH:MM_" line and one table,
+ * The orchestrator's board (board.md in the orchestrator vault): a "_Last sweep: YYYY-MM-DD HH:MM_" line and one table,
  * agent | engine | project | space | repo | branch | provider | status | PR | next. Read-only here.
  * This file has no herdr import, so node tests can load it.
  */
@@ -96,4 +96,15 @@ export function focusCommand(term, panes) {
   if (!term) return null;
   const own = panes.find((p) => p.terminal === term.address);
   return own ? ["pane.focus", { pane: own.pane }] : ["terminal.peek", { terminal: term.address }];
+}
+
+export const DEFAULT_BOARD = "~/repos/orchestrator-vault/board.md";
+
+/**
+ * The board file: the first line of the board-path setting file, else DEFAULT_BOARD. A leading "~/" is the home folder.
+ */
+export function boardPath(setting, home) {
+  const set = String(setting ?? "").split(/\r?\n/)[0].trim();
+  const path = set || DEFAULT_BOARD;
+  return path === "~" || path.startsWith("~/") ? home + path.slice(1) : path;
 }

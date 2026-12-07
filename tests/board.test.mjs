@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { parseBoard, prOf, sweepTime, ageText, isStale, STALE_MS, statusKind, terminalNamed, focusCommand } from "../harns/mods/orchestrator-board/board.js";
+import { parseBoard, prOf, sweepTime, ageText, isStale, STALE_MS, statusKind, terminalNamed, focusCommand, boardPath, DEFAULT_BOARD } from "../harns/mods/orchestrator-board/board.js";
 import { barState, barControls, find } from "../harns/mods/harns-mobile/bar.js";
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
@@ -32,11 +32,25 @@ test("a missing or empty file: no rows and no sweep, and the panel says so", () 
   // Text with no table header has no rows, even with table lines.
   assert.deepEqual(parseBoard("| a | b |\n|---|---|\n| 1 | 2 |").rows, []);
   const main = read("harns/mods/orchestrator-board/main.js");
-  assert.match(main, /exec\("cat", \["--", path\]\)\.then\([^]*?if \(r\.code !== 0\) throw[^]*?\}\)\.catch\(\(\) => \{[^]*?this\.missing = true;/, "a failed read shows the missing state");
+  assert.match(main, /exec\("cat", \["--", path\]\)\.then\(\(r\) => \{\s*if \(r\.code !== 0\) throw/, "a failed read throws");
+  assert.match(main, /return cat\(path\)\.then\([^]*?\}\)\.catch\(\(\) => \{[^]*?this\.missing = true;/, "a failed board read shows the missing state");
   assert.match(main, /"No board yet"/);
   assert.match(main, /"Nothing on the board"/);
   assert.doesNotMatch(main, /writeFile|unlink|mkdir|watchFolder|readdir|fs\/promises/, "the panel reads board.md only and never writes");
-  assert.equal((main.match(/exec\(/g) ?? []).length, 1, "one program run: cat of the board");
+  assert.equal((main.match(/exec\(/g) ?? []).length, 1, "one program: cat, of the path file and the board");
+  assert.match(main, /cat\(`\$\{appHome\(\)\}\/board-path`\)\.catch\(\(\) => ""\)/, "no path file: the default board");
+});
+
+test("the board file: the orchestrator vault's board, else the first line of the board-path file", () => {
+  assert.equal(DEFAULT_BOARD, "~/repos/orchestrator-vault/board.md");
+  assert.equal(boardPath("", "/home/a"), "/home/a/repos/orchestrator-vault/board.md");
+  assert.equal(boardPath(null, "/home/a"), "/home/a/repos/orchestrator-vault/board.md");
+  assert.equal(boardPath("  \n", "/home/a"), "/home/a/repos/orchestrator-vault/board.md");
+  assert.equal(boardPath("~/repos/vault/board.md\n", "/home/a"), "/home/a/repos/vault/board.md");
+  assert.equal(boardPath("/srv/board.md\r\nmore", "/home/a"), "/srv/board.md");
+  assert.equal(boardPath("~other/board.md", "/home/a"), "~other/board.md");
+  const install = read("install.sh");
+  assert.doesNotMatch(install, /board-path/, "install.sh never writes the path file");
 });
 
 test("the sweep's age, and stale after 30 minutes", () => {

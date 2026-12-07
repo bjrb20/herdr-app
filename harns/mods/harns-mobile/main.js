@@ -51,7 +51,7 @@ export default class MobileBar extends View {
     const state = barState(layout());
     const agent = agents().find((a) => a.address === focused()?.agent);
     const controls = barControls({ ...state, canChat: Boolean(agent) && shared("herdr-chat.chat") !== false });
-    const title = state.board ? "Orchestrator board" : state.drawer ? "Agents" : agent ? nameOf(agent.address) : nameOf(focused()?.terminal);
+    const title = state.board ? "Board" : state.drawer ? "Agents" : agent ? nameOf(agent.address) : nameOf(focused()?.terminal);
     const button = (c, round) => h_flex().id(`mobile-${c.id}`).w(c.w).h(c.h).flex_none().gap(6).items_center().justify_center()
       .rounded(round).text_size(14)
       .when(c.on && c.id !== "menu", (el) => el.bg(t.selected).text_color(t.accent))

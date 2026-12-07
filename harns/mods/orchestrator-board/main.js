@@ -1,19 +1,16 @@
-// The orchestrator's board as a side panel: one row per agent (its status and what comes next, its PR as a link), and how old the
-// last sweep is. It reads board.md (shared "harness.board-path", else ~/repos/orchestrator-vault/board.md) and never writes it.
+// The orchestrator's board as a side panel: one row per agent (its status and what comes next, its PR as a link), and
+// how old the last sweep is. It reads board.md and never writes it.
+// The file is ~/repos/orchestrator-vault/board.md. To use another file, put its path on the first line of
+// <app home>/board-path (install.sh never writes that file).
 // props: { sheet: true } in harns-mobile, where it is a full-width sheet with 44 px rows.
 
 import { View, div } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
-import { home, theme, terminals, panes, run, shared, props, exec } from "herdr";
-import { parseBoard, ageText, isStale, statusKind, terminalNamed, focusCommand } from "./board.js";
+import { home, appHome, theme, terminals, panes, run, props, exec } from "herdr";
+import { parseBoard, ageText, isStale, statusKind, terminalNamed, focusCommand, boardPath } from "./board.js";
 import { openUrl } from "./open-url.js";
 
 const READ_MS = 5000, TICK_MS = 30000, TAP = 44;
-
-export function boardPath() {
-  const set = shared("harness.board-path");
-  return typeof set === "string" && set ? set : `${home()}/repos/orchestrator-vault/board.md`;
-}
 
 export default class OrchestratorBoard extends View {
   init(_props, cx) {
@@ -26,20 +23,24 @@ export default class OrchestratorBoard extends View {
   }
 
   read(cx) {
-    const path = boardPath();
-    // Mods' fs reads stay inside the app's folder, so `cat` reads this one file (as markdown-files does).
-    exec("cat", ["--", path]).then((r) => {
+    // Mods' fs reads stay inside the app's folder, so `cat` reads the files (as markdown-files does).
+    const cat = (path) => exec("cat", ["--", path]).then((r) => {
       if (r.code !== 0) throw new Error(r.stderr);
-      const text = r.stdout;
-      if (text === this.text && !this.missing && path === this.path) return;
-      this.text = text; this.path = path; this.missing = false;
-      this.board = parseBoard(text);
-      cx.notify();
-    }).catch(() => {
-      if (this.missing && path === this.path) return;
-      this.text = null; this.path = path; this.missing = true;
-      this.board = { sweep: null, rows: [] };
-      cx.notify();
+      return r.stdout;
+    });
+    cat(`${appHome()}/board-path`).catch(() => "").then((setting) => {
+      const path = boardPath(setting, home());
+      return cat(path).then((text) => {
+        if (text === this.text && !this.missing && path === this.path) return;
+        this.text = text; this.path = path; this.missing = false;
+        this.board = parseBoard(text);
+        cx.notify();
+      }).catch(() => {
+        if (this.missing && path === this.path) return;
+        this.text = null; this.path = path; this.missing = true;
+        this.board = { sweep: null, rows: [] };
+        cx.notify();
+      });
     });
   }
 
@@ -48,7 +49,7 @@ export default class OrchestratorBoard extends View {
     const { sweep, rows } = this.board, stale = isStale(sweep, now);
     const head = h_flex().flex_none().h(sheet ? TAP : 40).px(14).gap(8).items_center().border_b(1).border_color(t.border)
       // The phone bar above the sheet already names it.
-      .child(div().flex_1().font_semibold().text_size(13).text_color(t.foreground).child(sheet ? "" : "Orchestrator board"))
+      .child(div().flex_1().font_semibold().text_size(13).text_color(t.foreground).child(sheet ? "" : "Board"))
       .when(!this.missing, (el) => el.child(h_flex().gap(6).items_center().text_size(11.5)
         .text_color(stale ? t.blocked : t.dim)
         .tooltip(sweep ? `Last sweep ${sweep.toLocaleString()}` : "The board has no sweep time")

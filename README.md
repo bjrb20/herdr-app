@@ -65,7 +65,7 @@ A side panel shows the orchestrator's board, `~/repos/orchestrator-vault/board.m
 ## config/
 
 The live files that are not part of the upstream harns listing: `keys.json`, `settings.json`, the `main-wide` and
-`main-stacked` layouts (with the agent chat), the `view-toggle` mod, and the `osaka-jade` and `atom-one-dark` themes.
+`main-stacked` layouts (with the agent chat), the `view-toggle` mod, the `links` mod (Super+O "Open link" popup), and the `osaka-jade` and `atom-one-dark` themes.
 
 ## Local patch
 

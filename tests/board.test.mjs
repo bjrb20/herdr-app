@@ -76,6 +76,7 @@ test("a key shows and hides the panel; hidden, the desktop layouts look as befor
   assert.equal(keys.global["ctrl-alt-cmd-g"], "layout.toggle:board");
   assert.deepEqual(keys["layout:harns-mobile"]["ctrl-alt-cmd-g"], { command: "layout.select", args: { stack: "mobile-body", child: "board" } });
   assert.equal(JSON.parse(read("harns/layouts/harns.keys.json"))["ctrl-alt-cmd-g"], "layout.toggle:board");
+  assert.deepEqual(keys["layout:harns"], JSON.parse(read("harns/layouts/harns.keys.json")), "keys.json has the harns layout keys");
   for (const path of ["harns/layouts/harns.json", "config/layouts/main-wide.json", "config/layouts/main-stacked.json"]) {
     const root = JSON.parse(read(path));
     const body = find(root, "work-body"), board = find(root, "board");

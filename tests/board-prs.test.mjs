@@ -101,7 +101,8 @@ test("a gh failure gives a grey pill and no error", () => {
 test("gh runs in the background, at most every 2 minutes, and only while the board shows", () => {
   const main = read("harns/mods/orchestrator-board/main.js");
   assert.match(main, /PR_MS = 2 \* 60 \* 1000/);
-  assert.match(main, /if \(checking\(\) \|\| !boardShown\(layout\(\)\) \|\| appWindow\(\)\?\.visible === false\) return;/);
+  assert.match(main, /if \(checking\(\) \|\| appWindow\(\)\?\.visible === false\) return;/);
+  assert.match(main, /if \(!boardShown\(root\) \|\| \(mine && arrangement\(root\) && arrangement\(root\) !== mine\)\) return;/, "the hidden arrangement's copy asks nothing");
   assert.match(main, /if \(!seen \|\| now - seen\.at > PR_MS\) ask\(/);
   assert.match(main, /GH_AT_ONCE = 3/);
   assert.doesNotMatch(main, /await exec|execSync/, "no call waits on gh");

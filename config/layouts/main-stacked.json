@@ -191,7 +191,7 @@
                 "px": 340
               },
               "min": 260,
-              "max": 640,
+              "max": 1000,
               "hidden": true,
               "radius": 10,
               "border": {
@@ -200,26 +200,82 @@
               },
               "children": [
                 {
-                  "id": "board-list",
-                  "type": "block",
+                  "id": "board-arrange",
+                  "type": "stack",
+                  "active": "board-stacked",
                   "size": {
                     "weight": 1
                   },
-                  "min": 120,
-                  "content": {
-                    "mod": "orchestrator-board"
-                  }
-                },
-                {
-                  "id": "review-queue",
-                  "type": "block",
-                  "size": {
-                    "weight": 1
-                  },
-                  "min": 120,
-                  "content": {
-                    "mod": "review-queue"
-                  }
+                  "children": [
+                    {
+                      "id": "board-stacked",
+                      "type": "column",
+                      "children": [
+                        {
+                          "id": "board-list",
+                          "type": "block",
+                          "size": {
+                            "weight": 1
+                          },
+                          "min": 120,
+                          "content": {
+                            "mod": "orchestrator-board",
+                            "props": {
+                              "arrange": "stacked"
+                            }
+                          }
+                        },
+                        {
+                          "id": "review-queue",
+                          "type": "block",
+                          "size": {
+                            "weight": 1
+                          },
+                          "min": 120,
+                          "content": {
+                            "mod": "review-queue",
+                            "props": {
+                              "arrange": "stacked"
+                            }
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "id": "board-side",
+                      "type": "row",
+                      "children": [
+                        {
+                          "id": "board-list-side",
+                          "type": "block",
+                          "size": {
+                            "weight": 1
+                          },
+                          "min": 200,
+                          "content": {
+                            "mod": "orchestrator-board",
+                            "props": {
+                              "arrange": "side"
+                            }
+                          }
+                        },
+                        {
+                          "id": "review-queue-side",
+                          "type": "block",
+                          "size": {
+                            "weight": 1
+                          },
+                          "min": 200,
+                          "content": {
+                            "mod": "review-queue",
+                            "props": {
+                              "arrange": "side"
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  ]
                 }
               ]
             }

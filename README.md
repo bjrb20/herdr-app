@@ -79,7 +79,10 @@ The `orchestrator-board` mod shows the orchestrator's board as a side panel. The
   ```sh
   echo '~/repos/my-vault/board.md' > ~/.config/herdr-app/board-path
   ```
-- The side area is a hidden `board` column at the end of the work row in `harns`, `main-wide` and `main-stacked`: the board at the top, the review queue below it. While it is hidden, the layouts look as before.
+- The side area is a hidden `board` column at the end of the work row in `harns`, `main-wide` and `main-stacked`. While it is hidden, the layouts look as before.
+- The side area has two arrangements. "Stacked" shows the board at the top and the review queue below it, 340 px wide. "Side by side" shows the board and the review queue next to each other, each with half of 720 px.
+- The button at the top of the board panel switches the arrangement. Its label names the arrangement that a click gives. No key switches it. Cmd+G shows and hides the side area in both arrangements.
+- Herdr cannot change a column to a row at run time, so the layout has both arrangements. The `board-arrange` stack shows `board-stacked` or `board-side`. Each arrangement has its own copy of the two panels. Herdr saves the selected arrangement and the width, so they stay after a reload.
 - In `harns-mobile`, the board button at the right of the top bar opens the board as a full-width sheet. The X closes it. The phone sheet does not show the review queue.
 
 ## Review queue panel

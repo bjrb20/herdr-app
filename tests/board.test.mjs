@@ -97,7 +97,8 @@ test("a key shows and hides the panel; hidden, the desktop layouts look as befor
     const root = JSON.parse(read(path));
     const body = find(root, "work-body"), board = find(root, "board");
     assert.equal(board.hidden, true, `${path}: hidden until the key`);
-    assert.equal(board.children[0].content.mod, "orchestrator-board", `${path}: the board at the top of the side area`);
+    const stacked = find(root, "board-stacked");
+    assert.equal(stacked.children[0].content.mod, "orchestrator-board", `${path}: the board at the top of the side area`);
     assert.equal(body.children.at(-1), board, `${path}: the last thing in the work row, after the Files panel`);
   }
 });

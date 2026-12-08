@@ -145,3 +145,27 @@ export function boardShown(root) {
   const body = findNode(root, "mobile-body");
   return body ? body.active === "board" : !board.hidden;
 }
+
+/**
+ * The two arrangements of the board column. The layout has both: the "board-arrange" stack shows "board-stacked"
+ * (the board above the review queue) or "board-side" (a row: the board and the review queue side by side). Herdr
+ * cannot change a column to a row at run time. Each copy of the panel gets its arrangement in props.arrange.
+ */
+export const ARRANGEMENTS = {
+  stacked: { child: "board-stacked", px: 340, label: "Side by side", tip: "Show the board and the review queue side by side" },
+  side: { child: "board-side", px: 720, label: "Stacked", tip: "Show the review queue below the board" },
+};
+
+/** The arrangement that shows: "stacked" or "side", or null when the tree has no "board-arrange" stack. */
+export function arrangement(root) {
+  const stack = findNode(root, "board-arrange");
+  if (!stack) return null;
+  const active = stack.active ?? stack.children?.[0]?.id;
+  return Object.keys(ARRANGEMENTS).find((k) => ARRANGEMENTS[k].child === active) ?? "stacked";
+}
+
+/** The commands that switch from the arrangement `from` to the other one, and give the column that one's width. */
+export function arrangeCommands(from) {
+  const to = ARRANGEMENTS[from === "side" ? "stacked" : "side"];
+  return [["layout.select", { stack: "board-arrange", child: to.child }], ["layout.resize", { id: "board", px: to.px }]];
+}

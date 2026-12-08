@@ -128,10 +128,12 @@ test("the file: reviews-path, else reviews.json beside the board", () => {
 
 test("the panel sits below the board, in the same toggled side area", () => {
   for (const path of ["harns/layouts/harns.json", "config/layouts/main-wide.json", "config/layouts/main-stacked.json"]) {
-    const board = find(JSON.parse(read(path)), "board");
+    const root = JSON.parse(read(path)), board = find(root, "board");
     assert.equal(board.type, "column", path);
     assert.equal(board.hidden, true, `${path}: hidden until Cmd+G`);
-    assert.deepEqual(board.children.map((c) => c.content.mod), ["orchestrator-board", "review-queue"], path);
+    const stacked = find(root, "board-stacked");
+    assert.equal(stacked.type, "column", path);
+    assert.deepEqual(stacked.children.map((c) => c.content.mod), ["orchestrator-board", "review-queue"], path);
   }
 });
 

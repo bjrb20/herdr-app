@@ -5,12 +5,14 @@
 // Each PR pill shows the PR's state in colour, from `gh pr view` (in the background, at most every 2 minutes, and
 // only while the board shows). A cell with several PRs is a stack: one pill for the whole stack, and one line for
 // each PR below the row.
-// props: { sheet: true } in harns-mobile, where it is a full-width sheet with 44 px rows.
+// A button at the top switches the board column between stacked (the review queue below the board) and side by side.
+// props: { sheet: true } in harns-mobile, where it is a full-width sheet with 44 px rows. props: { arrange } names the
+// arrangement this copy is in: "stacked" or "side".
 
 import { View, div } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import { home, appHome, theme, terminals, panes, run, props, exec, layout, checking, window as appWindow } from "herdr";
-import { parseBoard, ageText, isStale, statusKind, terminalNamed, focusCommand, boardPath, boardShown } from "./board.js";
+import { parseBoard, ageText, isStale, statusKind, terminalNamed, focusCommand, boardPath, boardShown, arrangement, arrangeCommands, ARRANGEMENTS } from "./board.js";
 import { GH_FIELDS, prState, stateFacts, stateLabel, worstState, stackOrder, stateColour } from "./pr-state.js";
 import { openUrl } from "./open-url.js";
 
@@ -53,7 +55,10 @@ export default class OrchestratorBoard extends View {
 
   /** Ask gh about each PR on the board with no result from the last PR_MS: new PRs at once, the rest every PR_MS. */
   refreshPrs(cx) {
-    if (checking() || !boardShown(layout()) || appWindow()?.visible === false) return;
+    if (checking() || appWindow()?.visible === false) return;
+    // The copy in the arrangement that does not show asks nothing.
+    const root = layout(), mine = props()?.arrange;
+    if (!boardShown(root) || (mine && arrangement(root) && arrangement(root) !== mine)) return;
     const now = Date.now();
     for (const r of this.board.rows) for (const pr of r.prs ?? []) {
       if (!pr.url || !/\/pull\/\d+$/.test(pr.url)) continue;
@@ -91,6 +96,7 @@ export default class OrchestratorBoard extends View {
     const head = h_flex().flex_none().h(sheet ? TAP : 40).px(14).gap(8).items_center().border_b(1).border_color(t.border)
       // The phone bar above the sheet already names it.
       .child(div().flex_1().font_semibold().text_size(13).text_color(t.foreground).child(sheet ? "" : "Board"))
+      .when(Boolean(ARRANGEMENTS[props()?.arrange]) && !sheet, (el) => el.child(this.arrangeButton(t, props().arrange)))
       .when(!this.missing, (el) => el.child(h_flex().gap(6).items_center().text_size(11.5)
         .text_color(stale ? t.blocked : t.dim)
         .tooltip(sweep ? `Last sweep ${sweep.toLocaleString()}` : "The board has no sweep time")
@@ -100,6 +106,15 @@ export default class OrchestratorBoard extends View {
       : !rows.length ? this.empty(t, "Nothing on the board", "The orchestrator lists its agents here after a sweep.")
       : v_flex().id("board-rows").flex_1().min_h(0).overflow_y_scroll().py(4).children(rows.map((r, i) => this.row(t, r, i, sheet)));
     return v_flex().size_full().bg(t.chrome ?? t.surface).text_color(t.foreground).child(head).child(body);
+  }
+
+  /** The button that switches the arrangement. Its label names the arrangement that a click gives. */
+  arrangeButton(t, from) {
+    const a = ARRANGEMENTS[from];
+    return div().id("board-arrange-button").flex_none().px(6).h(20).flex().items_center().rounded(5).border_1()
+      .border_color(t.border).text_size(11).text_color(t.dim).cursor_pointer().hover((s) => s.bg(t.hover).text_color(t.foreground))
+      .tooltip(a.tip).child(a.label)
+      .on_click((_e, cx) => { cx.stop_propagation(); for (const c of arrangeCommands(from)) run(...c); });
   }
 
   empty(t, title, text) {

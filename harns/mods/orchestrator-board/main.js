@@ -131,7 +131,7 @@ export default class OrchestratorBoard extends View {
         .when(r.prs.length === 1, (el) => el.child(this.prLink(t, pr, `board-pr-${i}`, sheet)))
         .when(r.prs.length > 1, (el) => el.child(this.stackLink(t, stack, i, sheet))))
       .when(Boolean(r.next), (el) => el.child(div().pl(15).truncate().text_size(11.5).text_color(t.dim).child(`Next: ${r.next}`)))
-      .when(r.prs.length > 1, (el) => el.child(v_flex().pl(15).pt(2).gap(2).children(stack.map((p, j) => h_flex().gap(6).items_center().min_w(0)
+      .when(r.prs.length > 1, (el) => el.child(v_flex().pl(15).pt(2).gap(5).children(stack.map((p, j) => h_flex().gap(6).items_center().min_w(0)
         .child(this.prLink(t, p, `board-pr-${i}-${j}`, sheet))
         .child(div().flex_1().min_w(0).truncate().text_size(11.5).text_color(t.muted).child(viewOf(p.url)?.title ?? ""))))));
   }

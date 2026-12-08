@@ -119,5 +119,6 @@ test("nested stack pills and the stack pill stop the row click", () => {
   const main = read("harns/mods/orchestrator-board/main.js");
   assert.match(main, /\.on_click\(\(_e, cx\) => \{ cx\.stop_propagation\(\); openUrl\(url\); \}\)/);
   assert.match(main, /`board-pr-\$\{i\}-\$\{j\}`/, "each nested pill has its own id");
+  assert.match(main, /v_flex\(\)\.pl\(15\)\.pt\(2\)\.gap\(5\)\.children\(stack\.map/, "a 5 px gap between the nested lines, so the pills do not touch");
   assert.match(main, /text: `stack \(\$\{stack\.length\}\)`, url: stack\[0\]\.url/, "the stack pill opens the bottom PR");
 });

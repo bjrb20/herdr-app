@@ -16,7 +16,8 @@ import { parseBoard, ageText, isStale, statusKind, terminalNamed, focusCommand, 
 import { GH_FIELDS, prState, stateFacts, stateLabel, worstState, stackOrder, stateColour } from "./pr-state.js";
 import { openUrl } from "./open-url.js";
 
-const READ_MS = 5000, TICK_MS = 30000, TAP = 44, PR_MS = 2 * 60 * 1000, GH_TIMEOUT = 20000, GH_AT_ONCE = 3;
+// HEAD is the review queue header's height too, so the two headers line up side by side.
+const READ_MS = 5000, TICK_MS = 30000, TAP = 44, HEAD = 40, PR_MS = 2 * 60 * 1000, GH_TIMEOUT = 20000, GH_AT_ONCE = 3;
 
 // gh pr view results by URL, shared by every copy of the panel: {at, view}. view is null when gh failed (a grey pill);
 // it is tried again after PR_MS.
@@ -93,7 +94,7 @@ export default class OrchestratorBoard extends View {
   render() {
     const t = theme(), sheet = Boolean(props()?.sheet), now = Date.now();
     const { sweep, rows } = this.board, stale = isStale(sweep, now);
-    const head = h_flex().flex_none().h(sheet ? TAP : 40).px(14).gap(8).items_center().border_b(1).border_color(t.border)
+    const head = h_flex().flex_none().h(sheet ? TAP : HEAD).px(14).gap(8).items_center().border_b(1).border_color(t.border)
       // The phone bar above the sheet already names it.
       .child(div().flex_1().font_semibold().text_size(13).text_color(t.foreground).child(sheet ? "" : "Board"))
       .when(Boolean(ARRANGEMENTS[props()?.arrange]) && !sheet, (el) => el.child(this.arrangeButton(t, props().arrange)))

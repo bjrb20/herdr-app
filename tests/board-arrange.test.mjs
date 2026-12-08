@@ -60,5 +60,21 @@ test("the button sits at the top of the board panel only, not on the phone sheet
   const main = read("harns/mods/orchestrator-board/main.js");
   assert.match(main, /\.when\(Boolean\(ARRANGEMENTS\[props\(\)\?\.arrange\]\) && !sheet, \(el\) => el\.child\(this\.arrangeButton\(t, props\(\)\.arrange\)\)\)/);
   assert.match(main, /for \(const c of arrangeCommands\(from\)\) run\(\.\.\.c\);/);
-  assert.doesNotMatch(read("harns/mods/review-queue/main.js"), /arrange/);
+  assert.doesNotMatch(read("harns/mods/review-queue/main.js"), /arrangeButton|arrangeCommands|layout\.select/, "no button in the queue");
+});
+
+test("the board and review queue headers line up: the same height, padding, border and title", () => {
+  const head = (path) => {
+    const main = read(path);
+    const height = /\bHEAD = (\d+)/.exec(main)?.[1];
+    const line = /const head = h_flex\(\)\.flex_none\(\)\.h\(([^)]*)\)(\.px\(\d+\)\.gap\(\d+\)\.items_center\(\)\.border_b\(1\)\.border_color\(t\.border\))\n\s*.*?(\.child\(div\(\)\.flex_1\(\)\.font_semibold\(\)\.text_size\([\d.]+\))/s.exec(main);
+    assert.ok(height && line, path);
+    return { height, use: line[1].replace("sheet ? TAP : ", ""), rest: line[2], title: line[3] };
+  };
+  const board = head("harns/mods/orchestrator-board/main.js"), queue = head("harns/mods/review-queue/main.js");
+  assert.deepEqual(board, queue);
+  assert.deepEqual([board.height, board.use], ["40", "HEAD"]);
+  // The queue's top border parts it from the board above it; side by side it would push the queue 1 px down.
+  assert.match(read("harns/mods/review-queue/main.js"), /v_flex\(\)\.size_full\(\)\.when\(props\(\)\?\.arrange !== "side", \(el\) => el\.border_t\(1\)\)/);
+  assert.doesNotMatch(read("harns/mods/orchestrator-board/main.js"), /border_t\(/, "the board has no top border");
 });

@@ -6,12 +6,13 @@
 
 import { View, div } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
-import { home, appHome, theme, exec } from "herdr";
+import { home, appHome, theme, exec, props } from "herdr";
 import { reviewsPath, parseQueue, ignoreOwners, sections, age, isStale, reviewText, ciText, blockers, shortKey, dotState, DOT_TIPS } from "./queue.js";
 import { stateColour } from "./pr-state.js";
 import { openUrl } from "./open-url.js";
 
-const READ_MS = 5000, TICK_MS = 30000;
+// HEAD is the board header's height too, so the two headers line up side by side.
+const READ_MS = 5000, TICK_MS = 30000, HEAD = 40;
 
 export default class ReviewQueue extends View {
   init(_props, cx) {
@@ -50,7 +51,7 @@ export default class ReviewQueue extends View {
   render() {
     const t = theme(), now = Date.now();
     const { updated, error } = this.queue, stale = isStale(updated, now);
-    const head = h_flex().flex_none().h(36).px(14).gap(8).items_center().border_b(1).border_color(t.border)
+    const head = h_flex().flex_none().h(HEAD).px(14).gap(8).items_center().border_b(1).border_color(t.border)
       .child(div().flex_1().font_semibold().text_size(13).text_color(t.foreground).child("Review queue"))
       .when(!this.missing && !error, (el) => el.child(h_flex().gap(6).items_center().text_size(11.5)
         .text_color(stale ? t.blocked : t.dim)
@@ -66,7 +67,8 @@ export default class ReviewQueue extends View {
         .children(list.map((s, i) => this.section(t, s, i, prs, now)));
     }
     // The board above draws no line at its foot: this one divides the two.
-    return v_flex().size_full().border_t(1).border_color(t.border).bg(t.chrome ?? t.surface).text_color(t.foreground).child(head).child(body);
+    // Below the board, a top border parts the two panels. Side by side, the panel's top must line up with the board's.
+    return v_flex().size_full().when(props()?.arrange !== "side", (el) => el.border_t(1)).border_color(t.border).bg(t.chrome ?? t.surface).text_color(t.foreground).child(head).child(body);
   }
 
   empty(t, title, text) {

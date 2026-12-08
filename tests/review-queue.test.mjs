@@ -3,8 +3,10 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
   reviewsPath, parseQueue, ignoreOwners, sections, groups, groupLabel, stackedOn, age, isStale, STALE_MS, reviewText,
-  ciText, blockers, shortKey, utc, approvedDot, greenOf, GREEN,
+  ciText, blockers, shortKey, utc, dotState, DOT_TIPS,
 } from "../harns/mods/review-queue/queue.js";
+import { greenOf, GREEN, stateColour } from "../harns/mods/review-queue/pr-state.js";
+import * as boardState from "../harns/mods/orchestrator-board/pr-state.js";
 import { find } from "../harns/mods/harns-mobile/bar.js";
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
@@ -133,18 +135,39 @@ test("the panel sits below the board, in the same toggled side area", () => {
   }
 });
 
-test("a green dot marks each approved PR; rows that need review get none", () => {
+test("every row has a dot: red for changes requested, green for approved, yellow for review needed", () => {
   const { sections: s, prs } = sections(fixture());
-  const dots = (sec) => sec.groups.flatMap((g) => g.keys.map((k) => [k, approvedDot(prs[k])]));
-  // Every row in "Approved, waiting to merge" has the dot.
-  assert.deepEqual(dots(s[1]), [["example/example-docs#3", true], ["example/example-web#7", true]]);
-  // In "Needs review", only the approved PR at the foot of the stack has it; owners still needed means no dot.
+  const dots = (sec) => sec.groups.flatMap((g) => g.keys.map((k) => [k, dotState(prs[k])]));
+  // Every row in "Approved, waiting to merge" is green.
+  assert.deepEqual(dots(s[1]), [["example/example-docs#3", "approved"], ["example/example-web#7", "approved"]]);
+  // In "Needs review": changes requested, the approved PR at the foot of the stack, then two that need review
+  // (owners still needed is not approved).
   assert.deepEqual(dots(s[0]), [
-    ["example/example-api#12", false], ["example/example-api#40", true], ["example/example-api#41", false], ["example/example-web#9", false],
+    ["example/example-api#12", "changes"], ["example/example-api#40", "approved"], ["example/example-api#41", "pending"], ["example/example-web#9", "pending"],
   ]);
+  const pr = (over) => ({ review_decision: "REVIEW_REQUIRED", changes_requested: [], owners_needed: [], ...over });
+  assert.equal(dotState(pr({ changes_requested: ["a-reviewer"] })), "changes");
+  assert.equal(dotState(pr({ review_decision: "CHANGES_REQUESTED" })), "changes");
+  assert.equal(dotState(pr({ review_decision: "APPROVED" })), "approved");
+  assert.equal(dotState(pr({ review_decision: "APPROVED", owners_needed: ["example/api-owners"] })), "pending");
+  assert.equal(dotState(pr({ review_decision: null })), "pending");
+  assert.deepEqual(DOT_TIPS, { changes: "Changes requested", approved: "Approved: needs no review", pending: "Needs review" });
   const main = read("harns/mods/review-queue/main.js");
-  assert.match(main, /done \? div\(\)\.id\(`review-dot-\$\{key\}`\)\.size\(7\)\.flex_none\(\)\.rounded\(4\)\.bg\(greenOf\(t\.ansi2\)\)[^\n]*? : div\(\)\.size\(7\)\.flex_none\(\)\)/, "green dot, else an empty spot of the same size");
+  assert.match(main, /\.child\(div\(\)\.id\(`review-dot-\$\{key\}`\)\.size\(7\)\.flex_none\(\)\.rounded\(4\)\.bg\(stateColour\(state, t\)\)\.tooltip\(DOT_TIPS\[state\]\)\)/, "one dot on every row");
   assert.match(read("harns/mods/orchestrator-board/main.js"), /div\(\)\.size\(7\)/, "the board's dots are 7 px too");
+});
+
+test("the 3 dot colours are the board's pill colours for the same states", () => {
+  const matteBlack = { ansi1: "#d35f5f", ansi2: "#ffc107", working: "#e68e0d" };
+  assert.equal(stateColour("changes", matteBlack), "#d35f5f");
+  assert.equal(stateColour("approved", matteBlack), "#3fb950");
+  assert.equal(stateColour("pending", matteBlack), "#e3c341");
+  const other = { ansi1: "#e06c75", ansi2: "#98c379", working: "#61afef" };
+  for (const t of [matteBlack, other, {}]) {
+    for (const k of ["changes", "approved", "pending"]) assert.equal(stateColour(k, t), boardState.stateColour(k, t), k);
+  }
+  assert.equal(stateColour("changes", other), "#e06c75");
+  assert.equal(stateColour("approved", other), "#98c379");
 });
 
 test("the dot's green: the theme's ANSI green when it is green, else a fixed green", () => {

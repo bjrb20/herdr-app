@@ -138,6 +138,7 @@ test("each mod's copy of a shared helper is the same file", () => {
   assert.equal(read("harns/mods/harns-status/width-switch.js"), read("harns/mods/harns-mobile/width-switch.js"));
   assert.equal(read("agent-chat/touch.js"), read("harns/mods/machine-sidebar/touch.js"));
   assert.equal(read("harns/mods/orchestrator-board/open-url.js"), read("harns/mods/review-queue/open-url.js"));
+  assert.equal(read("harns/mods/orchestrator-board/pr-state.js"), read("harns/mods/review-queue/pr-state.js"));
 });
 
 test("the sidebar's pin button is a 44 px tap target on touch and shows without hover", () => {

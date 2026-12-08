@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
   reviewsPath, parseQueue, ignoreOwners, sections, groups, groupLabel, stackedOn, age, isStale, STALE_MS, reviewText,
-  ciText, blockers, shortKey, utc, dotState, DOT_TIPS,
+  ciText, blockers, shortKey, utc, dotState, DOT_TIPS, slackBase, slackUrl, titleLink,
 } from "../harns/mods/review-queue/queue.js";
 import { greenOf, GREEN, stateColour } from "../harns/mods/review-queue/pr-state.js";
 import * as boardState from "../harns/mods/orchestrator-board/pr-state.js";
@@ -179,4 +179,39 @@ test("the dot's green: the theme's ANSI green when it is green, else a fixed gre
   assert.equal(greenOf("#ffc107"), GREEN, "an amber ANSI 2");
   assert.equal(greenOf("#bebebe"), GREEN, "a grey");
   assert.equal(greenOf(undefined), GREEN);
+});
+
+// An invented chat workspace: the panel only adds /p<ts> to the channel's archive link.
+const ARCHIVE = "https://chat.example.com/archives/C0EXAMPLE";
+
+test("the Slack channel link comes from the reviews-slack setting file", () => {
+  assert.equal(slackBase(`${ARCHIVE}\n`), ARCHIVE);
+  assert.equal(slackBase(`  ${ARCHIVE}/  \nsecond line`), ARCHIVE, "the first line, trimmed, with no / at the end");
+  for (const bad of ["", null, undefined, "http://chat.example.com/archives/C0EXAMPLE", "https://chat.example.com/C0EXAMPLE", "not a link"]) {
+    assert.equal(slackBase(bad), "", String(bad));
+  }
+});
+
+test("a click on the title opens the PR's Slack review post; with no post, the PR on GitHub", () => {
+  const { prs } = parseQueue(read("tests/fixtures/reviews/reviews.json"));
+  const api12 = prs["example/example-api#12"];
+  assert.equal(api12.slack_ts, "1764064000.000100");
+  assert.equal(slackUrl(api12, ARCHIVE), `${ARCHIVE}/p1764064000000100`, "the ts with no dot, as the review-queue tool links it");
+  assert.deepEqual(titleLink(api12, ARCHIVE), { url: `${ARCHIVE}/p1764064000000100`, tip: "Open the review post in Slack" });
+  // Fallbacks: a PR with no Slack post, no setting file, or a bad ts.
+  const web9 = prs["example/example-web#9"];
+  assert.equal(web9.slack_ts, null);
+  assert.deepEqual(titleLink(web9, ARCHIVE), { url: web9.url, tip: `${web9.url}\nNo Slack post: opens the PR` });
+  assert.equal(titleLink(api12, "").url, api12.url);
+  assert.equal(titleLink({ ...api12, slack_ts: "12345" }, ARCHIVE).url, api12.url);
+  assert.equal(titleLink({ ...web9, url: null }, ARCHIVE), null, "no link at all: the title is plain text");
+});
+
+test("the second line opens the PR on GitHub, and its repo#number looks like a link", () => {
+  const main = read("harns/mods/review-queue/main.js");
+  assert.match(main, /link\(div\(\)\.id\(`review-title-\$\{key\}`\)[^\n]*\.child\(pr\.title\), titleLink\(pr, this\.slack\)\)/, "the title: Slack, else GitHub");
+  assert.match(main, /const github = pr\.url \? \{ url: pr\.url, tip: pr\.url \} : null;/);
+  assert.match(main, /link\(h_flex\(\)\.id\(`review-pr-\$\{key\}`\)[\s\S]*?\.child\(div\(\)\.flex_none\(\)\.when\(Boolean\(github\), \(el\) => el\.text_color\(t\.accent\)\.underline\(\)\)\.child\(shortKey\(key\)\)\)[\s\S]*?, github\)\)/, "repo#number in the link color, underlined");
+  assert.match(main, /optional\(`\$\{appHome\(\)\}\/reviews-slack`\)/, "the setting file is in the app's home, not in the repo");
+  assert.doesNotMatch(main + read("harns/mods/review-queue/queue.js"), /slack\.com/, "the repo holds no workspace link");
 });

@@ -3,11 +3,14 @@
 // The file is reviews.json in the board file's folder. To use another file, put its path on the first line of
 // <app home>/reviews-path (install.sh never writes that file). reviews.config.json beside it can list owners to hide
 // ("ignore_owners").
+// A click on a PR's title opens its review post in Slack; a click on the second line opens the PR on GitHub. The
+// first line of <app home>/reviews-slack is the channel's archive link (install.sh never writes that file). With no
+// such file, or for a PR with no Slack post, the title opens the PR too.
 
 import { View, div } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import { home, appHome, theme, exec, props } from "herdr";
-import { reviewsPath, parseQueue, ignoreOwners, sections, age, isStale, reviewText, ciText, blockers, shortKey, dotState, DOT_TIPS } from "./queue.js";
+import { reviewsPath, parseQueue, ignoreOwners, sections, age, isStale, reviewText, ciText, blockers, shortKey, dotState, DOT_TIPS, slackBase, titleLink } from "./queue.js";
 import { stateColour } from "./pr-state.js";
 import { openUrl } from "./open-url.js";
 
@@ -31,11 +34,12 @@ export default class ReviewQueue extends View {
       return r.stdout;
     });
     const optional = (path) => cat(path).catch(() => "");
-    Promise.all([optional(`${appHome()}/reviews-path`), optional(`${appHome()}/board-path`)]).then(([own, board]) => {
+    Promise.all([optional(`${appHome()}/reviews-path`), optional(`${appHome()}/board-path`), optional(`${appHome()}/reviews-slack`)]).then(([own, board, slack]) => {
       const path = reviewsPath(own, board, home());
       return Promise.all([cat(path), optional(path.replace(/[^/]*$/, "reviews.config.json"))]).then(([text, config]) => {
-        if (text === this.text && config === this.config && !this.missing && path === this.path) return;
-        this.text = text; this.config = config; this.path = path; this.missing = false;
+        const base = slackBase(slack);
+        if (text === this.text && config === this.config && base === this.slack && !this.missing && path === this.path) return;
+        this.text = text; this.config = config; this.slack = base; this.path = path; this.missing = false;
         this.queue = parseQueue(text);
         this.ignore = ignoreOwners(config);
         cx.notify();
@@ -91,14 +95,18 @@ export default class ReviewQueue extends View {
     const pr = prs[key], stops = blockers(prs, key);
     // Every row has a dot in the board's color for the same state: red, green or yellow.
     const state = dotState(pr);
-    const facts = [shortKey(key), pr.author, age(pr.posted_at, now), reviewText(pr), ciText(pr.ci)];
+    const facts = [pr.author, age(pr.posted_at, now), reviewText(pr), ciText(pr.ci)];
     if (pr.owners_needed.length) facts.push(`owners: ${pr.owners_needed.join(", ")}`);
-    const link = (el) => pr.url ? el.cursor_pointer().hover((s) => s.text_color(t.accent)).tooltip(pr.url).on_click(() => openUrl(pr.url)) : el;
+    const link = (el, to) => to ? el.cursor_pointer().hover((s) => s.text_color(t.accent)).tooltip(to.tip).on_click(() => openUrl(to.url)) : el;
+    const github = pr.url ? { url: pr.url, tip: pr.url } : null;
     return v_flex().id(`review-${key}`).mx(6).px(8).py(4).gap(1).rounded(6).when(inGroup, (el) => el.ml(18))
       .child(h_flex().gap(8).items_center().min_w(0)
         .child(div().id(`review-dot-${key}`).size(7).flex_none().rounded(4).bg(stateColour(state, t)).tooltip(DOT_TIPS[state]))
-        .child(link(div().id(`review-title-${key}`).flex_1().min_w(0).truncate().text_size(12.5).font_medium().text_color(t.foreground).child(pr.title))))
-      .child(div().pl(15).truncate().text_size(11).text_color(t.dim).child(facts.join(" · ")))
+        .child(link(div().id(`review-title-${key}`).flex_1().min_w(0).truncate().text_size(12.5).font_medium().text_color(t.foreground).child(pr.title), titleLink(pr, this.slack))))
+      // The second line opens the PR on GitHub; its repo#number looks like a link.
+      .child(link(h_flex().id(`review-pr-${key}`).pl(15).min_w(0).text_size(11).text_color(t.dim)
+        .child(div().flex_none().when(Boolean(github), (el) => el.text_color(t.accent).underline()).child(shortKey(key)))
+        .child(div().flex_1().min_w(0).truncate().child(` · ${facts.join(" · ")}`)), github))
       .when(stops.length > 0, (el) => el.child(div().pl(15).truncate().text_size(11).text_color(t.blocked).child(stops.join(", "))));
   }
 }

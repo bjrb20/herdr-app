@@ -5,7 +5,7 @@
  *
  * reviews.json: { last_updated: "YYYY-MM-DDTHH:MM:SSZ" | null, prs: { "org/repo#N": pr }, removed: [...] }
  * pr: { url, title, author, posted_at, draft, jira, review_decision, approvals[], changes_requested[], ci: {state,
- * failing[]}, mergeable, merge_state, owners_needed[], base, head }
+ * failing[]}, mergeable, merge_state, owners_needed[], base, head, slack_ts }
  */
 
 export const STALE_MS = 30 * 60 * 1000;
@@ -31,6 +31,27 @@ export function reviewsPath(reviewsSetting, boardSetting, home) {
   return `${cut < 0 ? "." : board.slice(0, cut) || "/"}/reviews.json`;
 }
 
+/**
+ * The Slack channel's archive link from the first line of the reviews-slack setting file, with no "/" at the end; ""
+ * when there is none. reviews.json has only each post's ts, and the repo holds no workspace link.
+ */
+export function slackBase(setting) {
+  const line = String(setting ?? "").split(/\r?\n/)[0].trim().replace(/\/+$/, "");
+  return /^https:\/\/[^\s/]+\/archives\/[A-Z0-9]+$/.test(line) ? line : "";
+}
+
+/** The permalink of a PR's Slack review post, as the review-queue tool makes it, or null. */
+export function slackUrl(pr, base) {
+  return base && /^\d+\.\d+$/.test(pr.slack_ts ?? "") ? `${base}/p${pr.slack_ts.replace(".", "")}` : null;
+}
+
+/** Where a click on a row's title goes: the Slack review post, else the PR on GitHub. */
+export function titleLink(pr, base) {
+  const slack = slackUrl(pr, base);
+  if (slack) return { url: slack, tip: "Open the review post in Slack" };
+  return pr.url ? { url: pr.url, tip: `${pr.url}\nNo Slack post: opens the PR` } : null;
+}
+
 /** A UTC time "YYYY-MM-DDTHH:MM:SSZ" as a Date, or null. */
 export function utc(s) {
   const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})Z$/.exec(s ?? "");
@@ -48,7 +69,7 @@ function normal(pr) {
     review_decision: pr.review_decision || null, approvals: list(pr.approvals), changes_requested: list(pr.changes_requested),
     ci: { state: typeof ci.state === "string" ? ci.state : "none", failing: list(ci.failing) },
     mergeable: pr.mergeable || null, merge_state: pr.merge_state || null, owners_needed: list(pr.owners_needed),
-    base: pr.base || null, head: pr.head || null,
+    base: pr.base || null, head: pr.head || null, slack_ts: typeof pr.slack_ts === "string" ? pr.slack_ts : null,
   };
 }
 

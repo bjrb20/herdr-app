@@ -97,7 +97,10 @@ The `review-queue` mod shows the team's PRs that wait for review, below the boar
   - Yellow: the PR needs review.
 
   Inside a stack or Jira group, each PR has its own dot.
-- Each PR shows its title as a link, then repo#number, author, age, review state, CI and the code owners that still must approve. A third line shows what blocks it: changes requested, red CI, a merge conflict, behind its base, or the PR it is stacked on.
+- Each PR shows its title, then repo#number, author, age, review state, CI and the code owners that still must approve. A third line shows what blocks it: changes requested, red CI, a merge conflict, behind its base, or the PR it is stacked on.
+- A click on the title opens the PR's review post in the Slack channel. A click on the second line opens the PR on GitHub. The repo#number has the link color and an underline.
+- `reviews.json` holds only the time stamp (`slack_ts`) of each Slack post. To make the link, the panel needs the channel's archive link. Put it on the first line of `~/.config/herdr-app/reviews-slack`. It is the channel link that Slack copies, up to and with the channel ID. `install.sh` never writes this file.
+- If that file is missing, or a PR has no Slack post, a click on the title opens the PR on GitHub.
 - The top line shows the age of the last update. After 30 minutes it also shows "Stale".
 - If `reviews.config.json` is in the same folder, its `ignore_owners` list hides those owners, as in the tool.
 - The panel reads the files again every 5 seconds and draws only when the text changed. It never writes them and never takes `reviews.lock`. A missing file shows "No review queue yet".

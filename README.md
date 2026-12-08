@@ -72,6 +72,7 @@ The `review-queue` mod shows the team's PRs that wait for review, below the boar
 
 - The file is `reviews.json` in the folder of the board file. To use another file, put its path on the first line of `~/.config/herdr-app/reviews-path`. `install.sh` never writes this file.
 - The panel shows the same groups as the tool's summary: "Needs review" first, then "Approved, waiting to merge". PRs with the same Jira key, and PRs in one stack, stay together.
+- A green dot marks each PR that needs no review: approved, with no owner still needed. Inside a stack or Jira group, only those PRs get the dot. The dot uses the theme's ANSI green, or a fixed green when that color is not a green.
 - Each PR shows its title as a link, then repo#number, author, age, review state, CI and the code owners that still must approve. A third line shows what blocks it: changes requested, red CI, a merge conflict, behind its base, or the PR it is stacked on.
 - The top line shows the age of the last update. After 30 minutes it also shows "Stale".
 - If `reviews.config.json` is in the same folder, its `ignore_owners` list hides those owners, as in the tool.

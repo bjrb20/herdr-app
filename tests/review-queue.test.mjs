@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
   reviewsPath, parseQueue, ignoreOwners, sections, groups, groupLabel, stackedOn, age, isStale, STALE_MS, reviewText,
-  ciText, blockers, shortKey, utc,
+  ciText, blockers, shortKey, utc, approvedDot, greenOf, GREEN,
 } from "../harns/mods/review-queue/queue.js";
 import { find } from "../harns/mods/harns-mobile/bar.js";
 
@@ -131,4 +131,27 @@ test("the panel sits below the board, in the same toggled side area", () => {
     assert.equal(board.hidden, true, `${path}: hidden until Cmd+G`);
     assert.deepEqual(board.children.map((c) => c.content.mod), ["orchestrator-board", "review-queue"], path);
   }
+});
+
+test("a green dot marks each approved PR; rows that need review get none", () => {
+  const { sections: s, prs } = sections(fixture());
+  const dots = (sec) => sec.groups.flatMap((g) => g.keys.map((k) => [k, approvedDot(prs[k])]));
+  // Every row in "Approved, waiting to merge" has the dot.
+  assert.deepEqual(dots(s[1]), [["example/example-docs#3", true], ["example/example-web#7", true]]);
+  // In "Needs review", only the approved PR at the foot of the stack has it; owners still needed means no dot.
+  assert.deepEqual(dots(s[0]), [
+    ["example/example-api#12", false], ["example/example-api#40", true], ["example/example-api#41", false], ["example/example-web#9", false],
+  ]);
+  const main = read("harns/mods/review-queue/main.js");
+  assert.match(main, /done \? div\(\)\.id\(`review-dot-\$\{key\}`\)\.size\(7\)\.flex_none\(\)\.rounded\(4\)\.bg\(greenOf\(t\.ansi2\)\)[^\n]*? : div\(\)\.size\(7\)\.flex_none\(\)\)/, "green dot, else an empty spot of the same size");
+  assert.match(read("harns/mods/orchestrator-board/main.js"), /div\(\)\.size\(7\)/, "the board's dots are 7 px too");
+});
+
+test("the dot's green: the theme's ANSI green when it is green, else a fixed green", () => {
+  assert.equal(greenOf("#98c379"), "#98c379");
+  assert.equal(greenOf("#549e6a"), "#549e6a");
+  assert.equal(greenOf("#72b6a0"), "#72b6a0");
+  assert.equal(greenOf("#ffc107"), GREEN, "an amber ANSI 2");
+  assert.equal(greenOf("#bebebe"), GREEN, "a grey");
+  assert.equal(greenOf(undefined), GREEN);
 });

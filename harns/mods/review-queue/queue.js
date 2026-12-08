@@ -107,6 +107,23 @@ export function groupLabel(prs, keys) {
 
 export const needsReview = (pr) => pr.review_decision !== "APPROVED" || pr.owners_needed.length > 0;
 
+/** A row gets the green dot when its PR needs no review: approved, with no owner still needed. Also inside a group
+ * that needs review because of another PR. Other rows get no dot. */
+export const approvedDot = (pr) => !needsReview(pr);
+
+export const GREEN = "#3fb950";
+
+/** The theme's green (its ANSI color 2) when that color is a green; else GREEN. Some themes have no green there. */
+export function greenOf(ansi2) {
+  const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(ansi2 ?? "");
+  if (!m) return GREEN;
+  const [r, g, b] = m.slice(1).map((h) => parseInt(h, 16) / 255);
+  const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min;
+  if (max === 0 || d / max < 0.2) return GREEN;
+  const hue = max === r ? 60 * (((g - b) / d) % 6) : max === g ? 60 * ((b - r) / d + 2) : 60 * ((r - g) / d + 4);
+  return hue >= 75 && hue <= 170 ? ansi2 : GREEN;
+}
+
 /** Owner sets with an ignored owner are left out: that owner alone could approve the set. */
 export function shownOwners(pr, ignore) {
   const skip = new Set(ignore.map((o) => o.toLowerCase()));

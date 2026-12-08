@@ -7,7 +7,7 @@
 import { View, div } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import { home, appHome, theme, exec } from "herdr";
-import { reviewsPath, parseQueue, ignoreOwners, sections, age, isStale, reviewText, ciText, blockers, shortKey, needsReview } from "./queue.js";
+import { reviewsPath, parseQueue, ignoreOwners, sections, age, isStale, reviewText, ciText, blockers, shortKey, approvedDot, greenOf } from "./queue.js";
 import { openUrl } from "./open-url.js";
 
 const READ_MS = 5000, TICK_MS = 30000;
@@ -86,13 +86,14 @@ export default class ReviewQueue extends View {
 
   row(t, prs, key, now, inGroup) {
     const pr = prs[key], stops = blockers(prs, key);
-    const dot = stops.length ? t.blocked : needsReview(pr) ? t.working : t.done;
+    // Only a PR that needs no review gets a dot: green. The empty spot keeps the titles in line.
+    const done = approvedDot(pr);
     const facts = [shortKey(key), pr.author, age(pr.posted_at, now), reviewText(pr), ciText(pr.ci)];
     if (pr.owners_needed.length) facts.push(`owners: ${pr.owners_needed.join(", ")}`);
     const link = (el) => pr.url ? el.cursor_pointer().hover((s) => s.text_color(t.accent)).tooltip(pr.url).on_click(() => openUrl(pr.url)) : el;
     return v_flex().id(`review-${key}`).mx(6).px(8).py(4).gap(1).rounded(6).when(inGroup, (el) => el.ml(18))
       .child(h_flex().gap(8).items_center().min_w(0)
-        .child(div().size(7).flex_none().rounded(4).bg(dot))
+        .child(done ? div().id(`review-dot-${key}`).size(7).flex_none().rounded(4).bg(greenOf(t.ansi2)).tooltip("Approved: needs no review") : div().size(7).flex_none())
         .child(link(div().id(`review-title-${key}`).flex_1().min_w(0).truncate().text_size(12.5).font_medium().text_color(t.foreground).child(pr.title))))
       .child(div().pl(15).truncate().text_size(11).text_color(t.dim).child(facts.join(" · ")))
       .when(stops.length > 0, (el) => el.child(div().pl(15).truncate().text_size(11).text_color(t.blocked).child(stops.join(", "))));

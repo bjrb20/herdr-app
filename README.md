@@ -63,8 +63,19 @@ The `orchestrator-board` mod shows the orchestrator's board as a side panel. The
   ```sh
   echo '~/repos/my-vault/board.md' > ~/.config/herdr-app/board-path
   ```
-- The panel is a hidden `board` block at the end of the work row in `harns`, `main-wide` and `main-stacked`. While it is hidden, the layouts look as before.
-- In `harns-mobile`, the board button at the right of the top bar opens it as a full-width sheet. The X closes it.
+- The side area is a hidden `board` column at the end of the work row in `harns`, `main-wide` and `main-stacked`: the board at the top, the review queue below it. While it is hidden, the layouts look as before.
+- In `harns-mobile`, the board button at the right of the top bar opens the board as a full-width sheet. The X closes it. The phone sheet does not show the review queue.
+
+## Review queue panel
+
+The `review-queue` mod shows the team's PRs that wait for review, below the board in the same side area. Cmd+G shows or hides both. The data is `reviews.json`, which a review-queue tool writes.
+
+- The file is `reviews.json` in the folder of the board file. To use another file, put its path on the first line of `~/.config/herdr-app/reviews-path`. `install.sh` never writes this file.
+- The panel shows the same groups as the tool's summary: "Needs review" first, then "Approved, waiting to merge". PRs with the same Jira key, and PRs in one stack, stay together.
+- Each PR shows its title as a link, then repo#number, author, age, review state, CI and the code owners that still must approve. A third line shows what blocks it: changes requested, red CI, a merge conflict, behind its base, or the PR it is stacked on.
+- The top line shows the age of the last update. After 30 minutes it also shows "Stale".
+- If `reviews.config.json` is in the same folder, its `ignore_owners` list hides those owners, as in the tool.
+- The panel reads the files again every 5 seconds and draws only when the text changed. It never writes them and never takes `reviews.lock`. A missing file shows "No review queue yet".
 
 ## config/
 

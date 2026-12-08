@@ -1,0 +1,134 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import {
+  reviewsPath, parseQueue, ignoreOwners, sections, groups, groupLabel, stackedOn, age, isStale, STALE_MS, reviewText,
+  ciText, blockers, shortKey, utc,
+} from "../harns/mods/review-queue/queue.js";
+import { find } from "../harns/mods/harns-mobile/bar.js";
+
+const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
+const fixture = () => parseQueue(read("tests/fixtures/reviews/reviews.json"));
+const NOW = Date.UTC(2026, 10, 25, 10, 12);
+
+test("parsing: the update time, every PR, and the fields the panel reads", () => {
+  const q = fixture();
+  assert.deepEqual(q.updated, new Date(Date.UTC(2026, 10, 25, 10, 0)));
+  assert.equal(Object.keys(q.prs).length, 8);
+  const pr = q.prs["example/example-api#12"];
+  assert.equal(pr.title, "[ABC-3] Retry the payment call");
+  assert.equal(pr.url, "https://github.com/example/example-api/pull/12");
+  assert.deepEqual([pr.author, pr.jira, pr.review_decision, pr.mergeable], ["alice", "ABC-3", "CHANGES_REQUESTED", "CONFLICTING"]);
+  assert.deepEqual(pr.changes_requested, ["bob"]);
+  // Missing fields get the tool's defaults; keys that are not org/repo#N are left out.
+  const thin = parseQueue('{"prs": {"example/example-api#5": {"title": "t", "author": "bob"}, "not a key": {}}}');
+  assert.deepEqual(Object.keys(thin.prs), ["example/example-api#5"]);
+  assert.deepEqual(thin.prs["example/example-api#5"].ci, { state: "none", failing: [] });
+  assert.deepEqual(thin.prs["example/example-api#5"].owners_needed, []);
+  assert.equal(thin.updated, null);
+  assert.equal(utc("2026-11-25 10:00"), null, "only the tool's UTC form");
+});
+
+test("the groups and their order match the tool's summary render", () => {
+  const { sections: s, prs } = sections(fixture());
+  assert.deepEqual(s.map((x) => [x.title, x.count]), [["Needs review", 4], ["Approved, waiting to merge", 2]]);
+  assert.deepEqual(s[0].groups, [
+    { label: "ABC-3", keys: ["example/example-api#12"] },
+    { label: "stack", keys: ["example/example-api#40", "example/example-api#41"] },
+    { label: null, keys: ["example/example-web#9"] },
+  ]);
+  assert.deepEqual(s[1].groups, [{ label: "ABC-2", keys: ["example/example-docs#3", "example/example-web#7"] }]);
+  assert.equal(prs["example/example-api#50"], undefined, "drafts are left out");
+  assert.equal(prs["example/example-api#51"], undefined, "a PR with no author is left out");
+});
+
+test("a stack stays together, in the section of its PR that needs review", () => {
+  const q = fixture();
+  assert.equal(stackedOn(q.prs, "example/example-api#41"), "example/example-api#40");
+  assert.equal(stackedOn(q.prs, "example/example-api#40"), null);
+  // #40 is approved on its own, but #41 on top of it needs review: the whole stack shows under "Needs review".
+  const { sections: s } = sections(q);
+  assert.ok(s[0].groups.some((g) => g.keys.includes("example/example-api#40")));
+  assert.ok(!s[1].groups.some((g) => g.keys.includes("example/example-api#40")));
+  assert.deepEqual(blockers(q.prs, "example/example-api#41"), ["CI red", "stacked on example-api#40"]);
+});
+
+test("groups by Jira key, and the labels", () => {
+  const q = fixture();
+  const all = groups(q.prs);
+  assert.ok(all.some((g) => g.join() === "example/example-docs#3,example/example-web#7"));
+  assert.equal(groupLabel(q.prs, ["example/example-docs#3", "example/example-web#7"]), "ABC-2");
+  assert.equal(groupLabel(q.prs, ["example/example-api#40", "example/example-api#41"]), "stack");
+  assert.equal(groupLabel(q.prs, ["example/example-web#9"]), null);
+});
+
+test("owners still needed keep a PR in review, unless reviews.config.json ignores them", () => {
+  assert.deepEqual(ignoreOwners('{"ignore_owners": ["@example/platform"]}'), ["@example/platform"]);
+  assert.deepEqual(ignoreOwners(""), []);
+  assert.deepEqual(ignoreOwners("{oops"), []);
+  const { sections: s, prs } = sections(fixture(), ["@example/platform", "@example/web"]);
+  assert.deepEqual(s[0].groups.map((g) => g.keys[0]), ["example/example-api#12", "example/example-api#40"]);
+  assert.ok(s[1].groups.some((g) => g.keys.includes("example/example-web#9")));
+  assert.deepEqual(prs["example/example-web#9"].owners_needed, []);
+});
+
+test("an empty queue shows Needs review only", () => {
+  const { sections: s } = sections(parseQueue('{"last_updated": null, "prs": {}, "removed": []}'));
+  assert.deepEqual(s, [{ title: "Needs review", groups: [], count: 0 }]);
+});
+
+test("the row text: repo#number, age, review state, CI and blockers", () => {
+  const q = fixture();
+  assert.equal(shortKey("example/example-api#12"), "example-api#12");
+  assert.equal(age("2026-11-25T10:00:00Z", NOW), "12m");
+  assert.equal(age("2026-11-25T07:00:00Z", NOW), "3h");
+  assert.equal(age("2026-11-23T08:00:00Z", NOW), "2d");
+  assert.equal(age(null, NOW), "?");
+  assert.equal(reviewText(q.prs["example/example-api#12"]), "changes requested (changes: bob)");
+  assert.equal(reviewText(q.prs["example/example-api#40"]), "approved (approved: alice)");
+  assert.equal(reviewText({ ...q.prs["example/example-api#40"], review_decision: null, approvals: [] }), "no review rule");
+  assert.equal(ciText(q.prs["example/example-api#41"].ci), "CI red (unit-tests)");
+  assert.deepEqual(blockers(q.prs, "example/example-api#12"), ["changes requested", "merge conflict"]);
+  assert.deepEqual(blockers(q.prs, "example/example-web#7"), ["behind base"]);
+});
+
+test("the stale mark after 30 minutes", () => {
+  const updated = fixture().updated;
+  assert.equal(STALE_MS, 30 * 60000);
+  assert.equal(isStale(updated, updated.getTime() + 30 * 60000), false);
+  assert.equal(isStale(updated, updated.getTime() + 31 * 60000), true);
+  assert.equal(isStale(null), true);
+});
+
+test("a malformed file shows a message, not an error", () => {
+  assert.deepEqual(parseQueue(read("tests/fixtures/reviews/malformed.json")), { error: "The review queue file is not valid JSON." });
+  assert.deepEqual(parseQueue(read("tests/fixtures/reviews/no-prs.json")), { error: "The review queue file has no PR list." });
+  assert.deepEqual(parseQueue('{"prs": []}'), { error: "The review queue file has no PR list." });
+  assert.ok(parseQueue("").error);
+});
+
+test("a missing file shows the empty state; the panel never writes and never takes the lock", () => {
+  const main = read("harns/mods/review-queue/main.js");
+  assert.match(main, /return Promise\.all\(\[cat\(path\), [^]*?\}\)\.catch\(\(\) => \{[^]*?this\.missing = true;/, "a failed read of reviews.json shows the missing state");
+  assert.match(main, /"No review queue yet"/);
+  assert.doesNotMatch(main, /writeFile|unlink|mkdir|rename|fs\/promises|flock|reviews\.lock/, "read-only");
+  assert.equal((main.match(/exec\(/g) ?? []).length, 1, "one program: cat");
+});
+
+test("the file: reviews-path, else reviews.json beside the board", () => {
+  const home = "/home/a";
+  assert.equal(reviewsPath("", "", home), "/home/a/repos/orchestrator-vault/reviews.json");
+  assert.equal(reviewsPath(null, "~/repos/vault/board.md\n", home), "/home/a/repos/vault/reviews.json");
+  assert.equal(reviewsPath("", "/srv/board.md", home), "/srv/reviews.json");
+  assert.equal(reviewsPath("~/queue/reviews.json\n", "/srv/board.md", home), "/home/a/queue/reviews.json");
+  assert.doesNotMatch(read("install.sh"), /reviews-path/, "install.sh never writes the path file");
+});
+
+test("the panel sits below the board, in the same toggled side area", () => {
+  for (const path of ["harns/layouts/harns.json", "config/layouts/main-wide.json", "config/layouts/main-stacked.json"]) {
+    const board = find(JSON.parse(read(path)), "board");
+    assert.equal(board.type, "column", path);
+    assert.equal(board.hidden, true, `${path}: hidden until Cmd+G`);
+    assert.deepEqual(board.children.map((c) => c.content.mod), ["orchestrator-board", "review-queue"], path);
+  }
+});

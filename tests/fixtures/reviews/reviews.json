@@ -1,0 +1,287 @@
+{
+ "last_ts": "1764064800.000000",
+ "last_updated": "2026-11-25T10:00:00Z",
+ "prs": {
+  "example/example-api#12": {
+   "approvals": [],
+   "author": "alice",
+   "base": "main",
+   "changes_requested": [
+    "bob"
+   ],
+   "ci": {
+    "failing": [],
+    "state": "green"
+   },
+   "commented": [],
+   "diffstat": "+10 -2",
+   "diffstat_changed": false,
+   "diffstat_stale": false,
+   "draft": false,
+   "group": null,
+   "head": "branch-12",
+   "jira": "ABC-3",
+   "last_refreshed": "2026-11-25T10:00:00Z",
+   "merge_state": "DIRTY",
+   "mergeable": "CONFLICTING",
+   "owners_needed": [],
+   "posted_at": "2026-11-23T08:00:00Z",
+   "poster": "U0EXAMPLE",
+   "requested": [],
+   "review_decision": "CHANGES_REQUESTED",
+   "seq": 12,
+   "slack_ts": null,
+   "summary": "",
+   "title": "[ABC-3] Retry the payment call",
+   "updated_at": "2026-11-23T08:00:00Z",
+   "url": "https://github.com/example/example-api/pull/12"
+  },
+  "example/example-api#40": {
+   "approvals": [
+    "alice"
+   ],
+   "author": "bob",
+   "base": "main",
+   "changes_requested": [],
+   "ci": {
+    "failing": [],
+    "state": "green"
+   },
+   "commented": [],
+   "diffstat": "+10 -2",
+   "diffstat_changed": false,
+   "diffstat_stale": false,
+   "draft": false,
+   "group": null,
+   "head": "exports-models",
+   "jira": null,
+   "last_refreshed": "2026-11-25T10:00:00Z",
+   "merge_state": "CLEAN",
+   "mergeable": "MERGEABLE",
+   "owners_needed": [],
+   "posted_at": "2026-11-24T09:00:00Z",
+   "poster": "U0EXAMPLE",
+   "requested": [],
+   "review_decision": "APPROVED",
+   "seq": 40,
+   "slack_ts": null,
+   "summary": "",
+   "title": "Add the models for exports",
+   "updated_at": "2026-11-24T09:00:00Z",
+   "url": "https://github.com/example/example-api/pull/40"
+  },
+  "example/example-api#41": {
+   "approvals": [],
+   "author": "bob",
+   "base": "exports-models",
+   "changes_requested": [],
+   "ci": {
+    "failing": [
+     "unit-tests"
+    ],
+    "state": "red"
+   },
+   "commented": [],
+   "diffstat": "+10 -2",
+   "diffstat_changed": false,
+   "diffstat_stale": false,
+   "draft": false,
+   "group": null,
+   "head": "exports-api",
+   "jira": null,
+   "last_refreshed": "2026-11-25T10:00:00Z",
+   "merge_state": "CLEAN",
+   "mergeable": "MERGEABLE",
+   "owners_needed": [],
+   "posted_at": "2026-11-24T10:00:00Z",
+   "poster": "U0EXAMPLE",
+   "requested": [
+    "alice"
+   ],
+   "review_decision": "REVIEW_REQUIRED",
+   "seq": 41,
+   "slack_ts": null,
+   "summary": "",
+   "title": "Add the export endpoint",
+   "updated_at": "2026-11-24T10:00:00Z",
+   "url": "https://github.com/example/example-api/pull/41"
+  },
+  "example/example-api#50": {
+   "approvals": [],
+   "author": "carol",
+   "base": "main",
+   "changes_requested": [],
+   "ci": {
+    "failing": [],
+    "state": "green"
+   },
+   "commented": [],
+   "diffstat": "+10 -2",
+   "diffstat_changed": false,
+   "diffstat_stale": false,
+   "draft": true,
+   "group": null,
+   "head": "branch-50",
+   "jira": null,
+   "last_refreshed": "2026-11-25T10:00:00Z",
+   "merge_state": "CLEAN",
+   "mergeable": "MERGEABLE",
+   "owners_needed": [],
+   "posted_at": "2026-11-22T08:00:00Z",
+   "poster": "U0EXAMPLE",
+   "requested": [],
+   "review_decision": "REVIEW_REQUIRED",
+   "seq": 50,
+   "slack_ts": null,
+   "summary": "",
+   "title": "Draft: try a new cache",
+   "updated_at": "2026-11-22T08:00:00Z",
+   "url": "https://github.com/example/example-api/pull/50"
+  },
+  "example/example-api#51": {
+   "approvals": [],
+   "author": null,
+   "base": "main",
+   "changes_requested": [],
+   "ci": {
+    "failing": [],
+    "state": "green"
+   },
+   "commented": [],
+   "diffstat": "+10 -2",
+   "diffstat_changed": false,
+   "diffstat_stale": false,
+   "draft": false,
+   "group": null,
+   "head": "branch-51",
+   "jira": null,
+   "last_refreshed": "2026-11-25T10:00:00Z",
+   "merge_state": "CLEAN",
+   "mergeable": "MERGEABLE",
+   "owners_needed": [],
+   "posted_at": "2026-11-22T09:00:00Z",
+   "poster": "U0EXAMPLE",
+   "requested": [],
+   "review_decision": "REVIEW_REQUIRED",
+   "seq": 51,
+   "slack_ts": null,
+   "summary": "",
+   "title": "A PR that GitHub did not return",
+   "updated_at": "2026-11-22T09:00:00Z",
+   "url": "https://github.com/example/example-api/pull/51"
+  },
+  "example/example-docs#3": {
+   "approvals": [
+    "carol"
+   ],
+   "author": "alice",
+   "base": "main",
+   "changes_requested": [],
+   "ci": {
+    "failing": [],
+    "state": "green"
+   },
+   "commented": [],
+   "diffstat": "+10 -2",
+   "diffstat_changed": false,
+   "diffstat_stale": false,
+   "draft": false,
+   "group": null,
+   "head": "branch-3",
+   "jira": "ABC-2",
+   "last_refreshed": "2026-11-25T10:00:00Z",
+   "merge_state": "CLEAN",
+   "mergeable": "MERGEABLE",
+   "owners_needed": [],
+   "posted_at": "2026-11-25T08:00:00Z",
+   "poster": "U0EXAMPLE",
+   "requested": [],
+   "review_decision": "APPROVED",
+   "seq": 3,
+   "slack_ts": null,
+   "summary": "",
+   "title": "[ABC-2] Document the new limits",
+   "updated_at": "2026-11-25T08:00:00Z",
+   "url": "https://github.com/example/example-docs/pull/3"
+  },
+  "example/example-web#7": {
+   "approvals": [
+    "bob"
+   ],
+   "author": "alice",
+   "base": "main",
+   "changes_requested": [],
+   "ci": {
+    "failing": [],
+    "state": "running"
+   },
+   "commented": [],
+   "diffstat": "+10 -2",
+   "diffstat_changed": false,
+   "diffstat_stale": false,
+   "draft": false,
+   "group": null,
+   "head": "branch-7",
+   "jira": "ABC-2",
+   "last_refreshed": "2026-11-25T10:00:00Z",
+   "merge_state": "BEHIND",
+   "mergeable": "MERGEABLE",
+   "owners_needed": [],
+   "posted_at": "2026-11-24T08:00:00Z",
+   "poster": "U0EXAMPLE",
+   "requested": [],
+   "review_decision": "APPROVED",
+   "seq": 7,
+   "slack_ts": null,
+   "summary": "",
+   "title": "[ABC-2] Explain the new limits",
+   "updated_at": "2026-11-24T08:00:00Z",
+   "url": "https://github.com/example/example-web/pull/7"
+  },
+  "example/example-web#9": {
+   "approvals": [
+    "alice"
+   ],
+   "author": "carol",
+   "base": "main",
+   "changes_requested": [],
+   "ci": {
+    "failing": [],
+    "state": "green"
+   },
+   "commented": [],
+   "diffstat": "+10 -2",
+   "diffstat_changed": false,
+   "diffstat_stale": false,
+   "draft": false,
+   "group": null,
+   "head": "branch-9",
+   "jira": null,
+   "last_refreshed": "2026-11-25T10:00:00Z",
+   "merge_state": "CLEAN",
+   "mergeable": "MERGEABLE",
+   "owners_needed": [
+    "@example/platform",
+    "@example/web or dave"
+   ],
+   "posted_at": "2026-11-24T12:00:00Z",
+   "poster": "U0EXAMPLE",
+   "requested": [],
+   "review_decision": "APPROVED",
+   "seq": 9,
+   "slack_ts": null,
+   "summary": "",
+   "title": "Show the export button",
+   "updated_at": "2026-11-24T12:00:00Z",
+   "url": "https://github.com/example/example-web/pull/9"
+  }
+ },
+ "removed": [
+  {
+   "at": "2026-11-24T18:00:00Z",
+   "key": "example/example-api#30",
+   "reason": "merged"
+  }
+ ],
+ "seq": 51
+}

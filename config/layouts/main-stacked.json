@@ -186,7 +186,7 @@
             },
             {
               "id": "board",
-              "type": "block",
+              "type": "column",
               "size": {
                 "px": 340
               },
@@ -198,9 +198,30 @@
                 "width": 1,
                 "color": "border"
               },
-              "content": {
-                "mod": "orchestrator-board"
-              }
+              "children": [
+                {
+                  "id": "board-list",
+                  "type": "block",
+                  "size": {
+                    "weight": 1
+                  },
+                  "min": 120,
+                  "content": {
+                    "mod": "orchestrator-board"
+                  }
+                },
+                {
+                  "id": "review-queue",
+                  "type": "block",
+                  "size": {
+                    "weight": 1
+                  },
+                  "min": 120,
+                  "content": {
+                    "mod": "review-queue"
+                  }
+                }
+              ]
             }
           ],
           "padding": 8,

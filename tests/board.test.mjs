@@ -9,10 +9,11 @@ const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
 test("the board's rows: agent, status, next and PR, also past a note line", () => {
   const { sweep, rows } = parseBoard(read("tests/fixtures/board/board.md"));
   assert.deepEqual(sweep, new Date(2026, 10, 25, 10, 0));
-  assert.deepEqual(rows.map((r) => r.agent), ["api-retry", "docs-sweep", "infra-plan", "web-login"]);
+  assert.deepEqual(rows.map((r) => r.agent), ["api-retry", "docs-sweep", "infra-plan", "web-login", "data-export"]);
   assert.deepEqual(rows[0], {
     agent: "api-retry", status: "working: adds the retry test", next: "review the backoff limits",
-    pr: { text: "#42", url: "https://github.com/example/example-api/pull/42" }, project: "adhoc-api-retry", space: "api-retry",
+    pr: { text: "#42", url: "https://github.com/example/example-api/pull/42" },
+    prs: [{ text: "#42", url: "https://github.com/example/example-api/pull/42" }], project: "adhoc-api-retry", space: "api-retry",
   });
   assert.deepEqual(rows[1].pr, { text: "#7", url: "https://github.com/example/example-docs/pull/7" });
   assert.equal(rows[1].next, "");
@@ -37,7 +38,8 @@ test("a missing or empty file: no rows and no sweep, and the panel says so", () 
   assert.match(main, /"No board yet"/);
   assert.match(main, /"Nothing on the board"/);
   assert.doesNotMatch(main, /writeFile|unlink|mkdir|watchFolder|readdir|fs\/promises/, "the panel reads board.md only and never writes");
-  assert.equal((main.match(/exec\(/g) ?? []).length, 1, "one program: cat, of the path file and the board");
+  assert.deepEqual(main.match(/exec\("[a-z]+"/g), ['exec("gh"', 'exec("cat"'], "two programs: gh pr view, and cat of the path file and the board");
+  assert.match(main, /exec\("gh", \["pr", "view", url, "--json", GH_FIELDS\]/, "gh only reads");
   assert.match(main, /cat\(`\$\{appHome\(\)\}\/board-path`\)\.catch\(\(\) => ""\)/, "no path file: the default board");
 });
 

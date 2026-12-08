@@ -57,7 +57,23 @@ The `orchestrator-board` mod shows the orchestrator's board as a side panel. The
 - The top line shows the age of the last sweep. After 30 minutes it also shows "Stale".
 - A click on a row shows the terminal with the agent's name: its pane, or a peek when it has no pane.
 - A click on a PR opens it in the browser.
-- The panel reads the file again every 5 seconds and draws only when the text changed. It never writes the file and reads nothing else in the vault.
+- The color of a PR pill shows the PR's state. The panel gets the state with `gh pr view <url> --json state,isDraft,reviewDecision,mergeable,statusCheckRollup,title,baseRefName,headRefName`. The tooltip gives the state and the CI result.
+
+  | Color | State |
+  | --- | --- |
+  | Green | Approved |
+  | Purple | Merged |
+  | Red | Merge conflict, CI failed or changes requested |
+  | Amber | CI running |
+  | Yellow | Review pending |
+  | Grey | Draft, closed, or the state is not known |
+
+  Green, red and amber come from the theme when the theme color has the correct hue. If not, the panel uses a fixed color. Approved is `#3fb950` with the Matte Black theme.
+- A row with two or more PR URLs in its PR cell is a stack. It shows one pill, "stack (N)", in the worst state of its PRs. A PR with an unknown state counts as worse than approved or merged.
+- Below a stack row, a list shows each PR of the stack: its pill and its title. The order is from the bottom to the top of the stack, from the base and head branches of each PR. If the branches do not make one chain, the list keeps the order of the board.
+- The stack pill opens the bottom PR. GitHub gives no web URL for a stack, so the panel cannot link to the stack itself.
+- The panel runs `gh` in the background, three calls at a time. It asks again for a PR after 2 minutes, and when the board text changes it asks for new PRs. It runs `gh` only while the board shows and the window is visible, and never during `herdr-app check`. If `gh` fails or there is no network, the pill is grey and the panel shows no error.
+- The panel reads the file again every 5 seconds. It draws again when the text changed or a `gh` result came back. It never writes the file and reads nothing else in the vault.
 - To use another file, put its path on the first line of `~/.config/herdr-app/board-path` (`$HERDR_APP_HOME/board-path`). A leading `~/` is the home folder. `install.sh` never writes this file, so each computer keeps its own path. Example:
 
   ```sh

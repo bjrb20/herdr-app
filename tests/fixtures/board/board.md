@@ -10,3 +10,4 @@ _Last sweep: 2026-11-25 10:00_
 
 Parked (no agent): old-spike (worktree kept).
 | web-login | core | adhoc-web-login | web | example-web | login-fix | anthropic opus/medium | blocked: needs a test account | #12 | user: share a test account |
+| data-export | core t13 | adhoc-export | export | example-api | export-api | anthropic opus/high | working: splits the export into a stack | https://github.com/example/example-api/pull/61 https://github.com/example/example-api/pull/63 https://github.com/example/example-api/pull/62 | review the stack |

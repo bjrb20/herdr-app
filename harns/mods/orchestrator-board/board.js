@@ -33,8 +33,24 @@ export function prOf(cell) {
   return { text: s, url: null };
 }
 
+const PULL_URL = /https?:\/\/github\.com\/[^/\s)]+\/[^/\s)]+\/pull\/\d+/g;
+
 /**
- * The board from its text: {sweep: Date | null, rows: [{agent, status, next, pr, project, space}]}. Rows are the table
+ * Every PR in a PR cell. A cell with two or more pull request URLs (a stack) gives one {text: "#N", url} each, in
+ * the cell's order. A cell with one pull request URL in other text gives {text: "#N", url}. Any other cell gives
+ * what prOf gives, or [].
+ */
+export function prsOf(cell) {
+  const urls = [...new Set(String(cell ?? "").match(PULL_URL) ?? [])];
+  const pill = (url) => ({ text: `#${url.slice(url.lastIndexOf("/") + 1)}`, url });
+  if (urls.length > 1) return urls.map(pill);
+  const one = prOf(cell);
+  if (one && !one.url && urls.length === 1) return [pill(urls[0])];
+  return one ? [one] : [];
+}
+
+/**
+ * The board from its text: {sweep: Date | null, rows: [{agent, status, next, pr, prs, project, space}]}. Rows are the table
  * lines with the header's 10 cells, after the header, also past a note line between them. The header and its
  * separator are not rows.
  */
@@ -52,7 +68,8 @@ export function parseBoard(text) {
     if (c.length !== COLUMNS.length || c.every((x) => /^:?-{3,}:?$/.test(x))) continue;
     const r = Object.fromEntries(COLUMNS.map((k, i) => [k, c[i]]));
     if (!r.agent) continue;
-    rows.push({ agent: r.agent, status: r.status, next: r.next === "-" ? "" : r.next, pr: prOf(r.pr), project: r.project, space: r.space });
+    const prs = prsOf(r.pr);
+    rows.push({ agent: r.agent, status: r.status, next: r.next === "-" ? "" : r.next, pr: prs[0] ?? null, prs, project: r.project, space: r.space });
   }
   return { sweep: sweepTime(text), rows };
 }
@@ -107,4 +124,24 @@ export function boardPath(setting, home) {
   const set = String(setting ?? "").split(/\r?\n/)[0].trim();
   const path = set || DEFAULT_BOARD;
   return path === "~" || path.startsWith("~/") ? home + path.slice(1) : path;
+}
+
+function findNode(node, id) {
+  if (node?.id === id) return node;
+  for (const child of node?.children ?? []) {
+    const found = findNode(child, id);
+    if (found) return found;
+  }
+  return null;
+}
+
+/**
+ * Whether the board shows in this layout tree: the "board" node is not hidden, and in a layout with a "mobile-body"
+ * stack, that stack shows the board. A tree with no board node counts as shown.
+ */
+export function boardShown(root) {
+  const board = findNode(root, "board");
+  if (!board) return true;
+  const body = findNode(root, "mobile-body");
+  return body ? body.active === "board" : !board.hidden;
 }
